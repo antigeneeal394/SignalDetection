@@ -1,0 +1,961 @@
+import { abilityAccessCtrl, bundleManager, common, PermissionRequestResult, Permissions } from '@kit.AbilityKit';
+import { window } from '@kit.ArkUI';
+import {
+  AppSettings,
+  AppTab,
+  CellularMetricType,
+  createDefaultSettings,
+  createEmptyDeviceState,
+  createEmptyLocationState,
+  createEmptySimSlot,
+  createEmptyWifiState,
+  DeviceTabState,
+  LocationTabState,
+  NmeaEntry,
+  SimSlotState,
+  WifiBandFilter,
+  WifiListMode,
+  WifiTabState
+} from '../model/SignalModels';
+import { CellularCollector } from '../services/CellularCollector';
+import { WifiCollector } from '../services/WifiCollector';
+import { LocationGnssCollector } from '../services/LocationGnssCollector';
+import { DeviceInfoCollector } from '../services/DeviceInfoCollector';
+import { DemoDataProvider } from '../utils/DemoDataProvider';
+import { ExportResult, OfflineExporter } from '../utils/OfflineExporter';
+import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
+import { CellularView } from '../components/CellularView';
+import { WifiView } from '../components/WifiView';
+import { LocationView } from '../components/LocationView';
+import { DeviceView } from '../components/DeviceView';
+
+@Entry
+@Component
+struct Index {
+  @State activeTab: AppTab = AppTab.CELLULAR;
+  @State selectedSimSlot: number = 0;
+  @State selectedCellularMetric: CellularMetricType = CellularMetricType.RSRP;
+  @State wifiBandFilter: WifiBandFilter = WifiBandFilter.ALL;
+  @State wifiListMode: WifiListMode = WifiListMode.AP;
+  @State locationUsedOnly: boolean = false;
+
+  @State simSlots: SimSlotState[] = [createEmptySimSlot(0), createEmptySimSlot(1)];
+  @State wifiState: WifiTabState = createEmptyWifiState();
+  @State locationState: LocationTabState = createEmptyLocationState();
+  @State deviceState: DeviceTabState = createEmptyDeviceState();
+  @State settings: AppSettings = createDefaultSettings();
+  @State hasLocationPermission: boolean = false;
+
+  @State showSettingsSheet: boolean = false;
+  @State showNmeaSheet: boolean = false;
+  @State showMetricGuide: boolean = false;
+
+  private cellularCollector: CellularCollector = new CellularCollector();
+  private wifiCollector: WifiCollector = new WifiCollector();
+  private deviceCollector: DeviceInfoCollector = new DeviceInfoCollector();
+  private locationCollector: LocationGnssCollector | null = null;
+  private pollTimerId: number = -1;
+  private demoTick: number = 0;
+  private isSampling: boolean = false;
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.settings.darkMode);
+  }
+
+  private getFilesDir(): string {
+    const stored: string | undefined = AppStorage.get<string>('appFilesDir');
+    if (stored !== undefined && stored.length > 0) {
+      return stored;
+    }
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      return ctx.filesDir;
+    } catch (_err) {
+      return '';
+    }
+  }
+
+  private showToast(msg: string): void {
+    try {
+      this.getUIContext().getPromptAction().showToast({
+        message: msg,
+        duration: 2200
+      });
+    } catch (_err) {
+      // Ignore in non-UI context
+    }
+  }
+
+  aboutToAppear(): void {
+    this.locationCollector = new LocationGnssCollector((loc: LocationTabState) => {
+      if (!this.settings.isFrozen && !this.settings.demoMode) {
+        this.locationState = loc;
+      }
+    });
+    this.checkLocationPermission();
+    this.sampleAllOnce();
+    this.restartPollingTimer();
+  }
+
+  onPageShow(): void {
+    this.checkLocationPermission();
+    if (this.hasLocationPermission && !this.settings.demoMode && this.locationCollector !== null) {
+      this.locationCollector.start();
+    }
+    this.restartPollingTimer();
+  }
+
+  onPageHide(): void {
+    this.stopPollingTimer();
+    if (this.locationCollector !== null) {
+      this.locationCollector.stop();
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.stopPollingTimer();
+    if (this.locationCollector !== null) {
+      this.locationCollector.stop();
+    }
+  }
+
+  private stopPollingTimer(): void {
+    if (this.pollTimerId >= 0) {
+      clearInterval(this.pollTimerId);
+      this.pollTimerId = -1;
+    }
+  }
+
+  private restartPollingTimer(): void {
+    this.stopPollingTimer();
+    const intervalMs: number = Math.max(1, Math.min(10, this.settings.refreshIntervalSec)) * 1000;
+    this.pollTimerId = setInterval(() => {
+      if (!this.settings.isFrozen) {
+        this.sampleAllOnce();
+      }
+    }, intervalMs);
+  }
+
+  private checkLocationPermission(): void {
+    try {
+      const atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
+      const flags: number = bundleManager.BundleFlag.GET_BUNDLE_INFO_WITH_APPLICATION;
+      const bundleInfo: bundleManager.BundleInfo = bundleManager.getBundleInfoForSelfSync(flags);
+      const tokenId: number = bundleInfo.appInfo.accessTokenId;
+      const approxStatus: abilityAccessCtrl.GrantStatus =
+        atManager.checkAccessTokenSync(tokenId, 'ohos.permission.APPROXIMATELY_LOCATION');
+      const fineStatus: abilityAccessCtrl.GrantStatus =
+        atManager.checkAccessTokenSync(tokenId, 'ohos.permission.LOCATION');
+      this.hasLocationPermission = approxStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED ||
+        fineStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
+
+      if (this.hasLocationPermission && !this.settings.demoMode && this.locationCollector !== null) {
+        this.locationCollector.start();
+      }
+    } catch (_err) {
+      this.hasLocationPermission = false;
+    }
+  }
+
+  private async requestLocationPermission(): Promise<void> {
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
+      const perms: Array<Permissions> = [
+        'ohos.permission.APPROXIMATELY_LOCATION',
+        'ohos.permission.LOCATION'
+      ];
+      const result: PermissionRequestResult = await atManager.requestPermissionsFromUser(ctx, perms);
+      let granted: boolean = false;
+      let dialogShown: boolean = false;
+      for (let i = 0; i < result.authResults.length; i++) {
+        if (result.authResults[i] === 0) {
+          granted = true;
+        }
+        if (result.dialogShownResults !== undefined && i < result.dialogShownResults.length && result.dialogShownResults[i]) {
+          dialogShown = true;
+        }
+      }
+      if (!granted && !dialogShown) {
+        try {
+          const settingRes: Array<abilityAccessCtrl.GrantStatus> =
+            await atManager.requestPermissionOnSetting(ctx, perms);
+          for (let i = 0; i < settingRes.length; i++) {
+            if (settingRes[i] === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED) {
+              granted = true;
+            }
+          }
+        } catch (_settingErr) {
+          // User closed setting sheet or unsupported version
+        }
+      }
+      this.hasLocationPermission = granted;
+      if (granted) {
+        this.showToast('位置权限已授予，正在启动离线定位与 WiFi 扫描');
+        if (!this.settings.demoMode && this.locationCollector !== null) {
+          this.locationCollector.start();
+        }
+        this.sampleAllOnce();
+      } else {
+        this.showToast('未授予位置权限，可在系统设置中开启或先体验演示模式');
+      }
+    } catch (_err) {
+      this.showToast('当前环境不支持弹窗授权，已为您切换离线演示模式');
+      this.updateDemoMode(true);
+    }
+  }
+
+  private async sampleAllOnce(): Promise<void> {
+    if (this.isSampling) {
+      return;
+    }
+    this.isSampling = true;
+    try {
+      const filesDir: string = this.getFilesDir();
+      const realDevice: DeviceTabState = this.deviceCollector.collect(filesDir);
+
+      if (this.settings.demoMode) {
+        this.demoTick++;
+        this.simSlots = DemoDataProvider.buildSimSlots(this.demoTick, this.simSlots);
+        this.wifiState = DemoDataProvider.buildWifi(this.demoTick, this.wifiState);
+        this.locationState = DemoDataProvider.buildLocation(this.demoTick);
+        this.deviceState = DemoDataProvider.buildDeviceFallback(realDevice);
+      } else {
+        const nextSlots: SimSlotState[] = await this.cellularCollector.collectSlots(this.simSlots);
+        const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState);
+        if (!this.settings.isFrozen && !this.settings.demoMode) {
+          this.simSlots = nextSlots;
+          this.wifiState = nextWifi;
+          this.deviceState = realDevice;
+        }
+      }
+    } finally {
+      this.isSampling = false;
+    }
+  }
+
+  private applyWindowTheme(dark: boolean): void {
+    try {
+      const win: window.Window | undefined = AppStorage.get<window.Window>('mainWindow');
+      if (win !== undefined) {
+        const pal: FreshPalette = FreshTheme.palette(dark);
+        win.setWindowSystemBarProperties({
+          statusBarColor: pal.card,
+          statusBarContentColor: dark ? '#EAF6F5' : '#0F292A',
+          navigationBarColor: pal.card,
+          navigationBarContentColor: dark ? '#EAF6F5' : '#0F292A'
+        }).catch(() => {});
+      }
+    } catch (_err) {
+      // Ignore outside main window
+    }
+  }
+
+  private applyKeepScreenOn(enable: boolean): void {
+    try {
+      const win: window.Window | undefined = AppStorage.get<window.Window>('mainWindow');
+      if (win !== undefined) {
+        win.setWindowKeepScreenOn(enable).catch(() => {});
+      }
+    } catch (_err) {
+      // Ignore outside main window
+    }
+  }
+
+  private updateSettings(
+    refreshSec: number,
+    darkMode: boolean,
+    privacy: boolean,
+    frozen: boolean,
+    keepOn: boolean,
+    demo: boolean
+  ): void {
+    this.settings = {
+      refreshIntervalSec: refreshSec,
+      darkMode: darkMode,
+      privacyMaskEnabled: privacy,
+      isFrozen: frozen,
+      keepScreenOn: keepOn,
+      demoMode: demo
+    };
+  }
+
+  private togglePrivacyMask(): void {
+    const next: boolean = !this.settings.privacyMaskEnabled;
+    this.updateSettings(
+      this.settings.refreshIntervalSec,
+      this.settings.darkMode,
+      next,
+      this.settings.isFrozen,
+      this.settings.keepScreenOn,
+      this.settings.demoMode
+    );
+    this.showToast(next ? '已开启隐私遮罩（截图自动脱敏）' : '已关闭隐私遮罩');
+  }
+
+  private toggleFreeze(): void {
+    const next: boolean = !this.settings.isFrozen;
+    this.updateSettings(
+      this.settings.refreshIntervalSec,
+      this.settings.darkMode,
+      this.settings.privacyMaskEnabled,
+      next,
+      this.settings.keepScreenOn,
+      this.settings.demoMode
+    );
+    this.showToast(next ? '已锁定当前数据，便于截图查看' : '已恢复实时采样');
+  }
+
+  private toggleDarkMode(target?: boolean): void {
+    const next: boolean = target !== undefined ? target : !this.settings.darkMode;
+    this.updateSettings(
+      this.settings.refreshIntervalSec,
+      next,
+      this.settings.privacyMaskEnabled,
+      this.settings.isFrozen,
+      this.settings.keepScreenOn,
+      this.settings.demoMode
+    );
+    this.applyWindowTheme(next);
+  }
+
+  private updateRefreshInterval(sec: number): void {
+    this.updateSettings(
+      sec,
+      this.settings.darkMode,
+      this.settings.privacyMaskEnabled,
+      this.settings.isFrozen,
+      this.settings.keepScreenOn,
+      this.settings.demoMode
+    );
+    this.restartPollingTimer();
+    this.showToast(`采样间隔已调整为 ${sec} 秒`);
+  }
+
+  private updateKeepScreenOn(enable: boolean): void {
+    this.updateSettings(
+      this.settings.refreshIntervalSec,
+      this.settings.darkMode,
+      this.settings.privacyMaskEnabled,
+      this.settings.isFrozen,
+      enable,
+      this.settings.demoMode
+    );
+    this.applyKeepScreenOn(enable);
+  }
+
+  private updateDemoMode(enable: boolean): void {
+    this.demoTick = 0;
+    if (this.locationCollector !== null) {
+      if (enable) {
+        this.locationCollector.stop();
+      } else if (this.hasLocationPermission) {
+        this.locationCollector.start();
+      }
+    }
+    this.updateSettings(
+      this.settings.refreshIntervalSec,
+      this.settings.darkMode,
+      this.settings.privacyMaskEnabled,
+      false,
+      this.settings.keepScreenOn,
+      enable
+    );
+    this.simSlots = [createEmptySimSlot(0), createEmptySimSlot(1)];
+    this.wifiState = createEmptyWifiState();
+    this.sampleAllOnce();
+    this.showToast(enable ? '已切换至离线演示数据模式' : '已切换回本机硬件实时采样');
+  }
+
+  private async handleExportTxt(): Promise<void> {
+    const report: string = OfflineExporter.buildFullTextReport(
+      this.simSlots,
+      this.wifiState,
+      this.locationState,
+      this.deviceState,
+      this.settings
+    );
+    try {
+      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const res: ExportResult = await OfflineExporter.saveWithPicker(ctx, report);
+      this.showToast(res.message);
+    } catch (_err) {
+      const copied: ExportResult = await OfflineExporter.copyToPasteboard(report);
+      this.showToast(copied.success ? '已复制完整离线报告到剪贴板' : '导出失败');
+    }
+  }
+
+  private async handleCopyReport(): Promise<void> {
+    const report: string = OfflineExporter.buildFullTextReport(
+      this.simSlots,
+      this.wifiState,
+      this.locationState,
+      this.deviceState,
+      this.settings
+    );
+    const res: ExportResult = await OfflineExporter.copyToPasteboard(report);
+    this.showToast(res.message);
+  }
+
+  private async handleCopyCoordinates(): Promise<void> {
+    if (this.locationState.longitude === null || this.locationState.latitude === null) {
+      this.showToast('尚未获取到有效经纬度');
+      return;
+    }
+    const text: string = `${this.locationState.longitude.toFixed(6)}, ${this.locationState.latitude.toFixed(6)}`;
+    const res: ExportResult = await OfflineExporter.copyToPasteboard(text);
+    this.showToast(res.success ? `已复制坐标: ${text}` : res.message);
+  }
+
+  private async handleCopyNmea(): Promise<void> {
+    if (this.locationState.nmeaLogs.length === 0) {
+      this.showToast('暂无 NMEA 报文可复制');
+      return;
+    }
+    const lines: string[] = [];
+    for (let i = 0; i < this.locationState.nmeaLogs.length; i++) {
+      lines.push(this.locationState.nmeaLogs[i].sentence);
+    }
+    const res: ExportResult = await OfflineExporter.copyToPasteboard(lines.join('\n'));
+    this.showToast(res.success ? `已复制 ${lines.length} 条 NMEA 报文` : res.message);
+  }
+
+  private handleClearNmea(): void {
+    if (this.locationCollector !== null) {
+      this.locationCollector.clearNmea();
+    }
+    this.locationState = {
+      coordinateType: this.locationState.coordinateType,
+      longitude: this.locationState.longitude,
+      latitude: this.locationState.latitude,
+      provider: this.locationState.provider,
+      accuracyMeters: this.locationState.accuracyMeters,
+      altitudeMeters: this.locationState.altitudeMeters,
+      bearingDeg: this.locationState.bearingDeg,
+      speedMps: this.locationState.speedMps,
+      gnssHardware: this.locationState.gnssHardware,
+      fixTimestampMs: this.locationState.fixTimestampMs,
+      locationServiceEnabled: this.locationState.locationServiceEnabled,
+      satellites: this.locationState.satellites,
+      nmeaLogs: []
+    };
+    this.showToast('已清空 NMEA 报文缓存');
+  }
+
+  @Builder
+  private TopActionPill(label: string, active: boolean, activeColor: string, onTap: () => void) {
+    Column() {
+      Text(label)
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(active ? activeColor : this.palette().textSecondary)
+    }
+    .width(34)
+    .height(34)
+    .borderRadius(17)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(active ? this.palette().primarySoft : this.palette().subtleTile)
+    .border({ width: 0.8, color: active ? activeColor : this.palette().border })
+    .onClick(() => {
+      onTap();
+    })
+  }
+
+  @Builder
+  private BottomTabButton(tab: AppTab, label: string, symbol: string) {
+    Column({ space: 2 }) {
+      Text(symbol)
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.activeTab === tab ? this.palette().primary : this.palette().textMuted)
+      Text(label)
+        .fontSize(11)
+        .fontWeight(this.activeTab === tab ? FontWeight.Bold : FontWeight.Medium)
+        .fontColor(this.activeTab === tab ? this.palette().primary : this.palette().textMuted)
+    }
+    .layoutWeight(1)
+    .padding({ top: 7, bottom: 7 })
+    .borderRadius(16)
+    .backgroundColor(this.activeTab === tab ? this.palette().primarySoft : Color.Transparent)
+    .onClick(() => {
+      this.activeTab = tab;
+    })
+  }
+
+  @Builder
+  private SettingToggleRow(title: string, subtitle: string, checked: boolean, onChange: (val: boolean) => void) {
+    Row({ space: 12 }) {
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textPrimary)
+        Text(subtitle)
+          .fontSize(11.5)
+          .fontColor(this.palette().textMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Toggle({ type: ToggleType.Switch, isOn: checked })
+        .selectedColor(this.palette().primary)
+        .onChange((isOn: boolean) => {
+          onChange(isOn);
+        })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private SettingsSheetBuilder() {
+    Scroll() {
+      Column({ space: 14 }) {
+        Text('设置与离线导出')
+          .fontSize(18)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().textPrimary)
+
+        // Refresh interval
+        Column({ space: 8 }) {
+          Text('采样刷新频率')
+            .fontSize(13.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.palette().textPrimary)
+
+          Row({ space: 8 }) {
+            ForEach([1, 2, 3, 5], (sec: number) => {
+              Text(`${sec}秒`)
+                .fontSize(12)
+                .fontWeight(this.settings.refreshIntervalSec === sec ? FontWeight.Bold : FontWeight.Medium)
+                .fontColor(this.settings.refreshIntervalSec === sec ? this.palette().onPrimary : this.palette().textSecondary)
+                .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+                .borderRadius(50)
+                .backgroundColor(this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().subtleTile)
+                .border({ width: 0.8, color: this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().border })
+                .onClick(() => {
+                  this.updateRefreshInterval(sec);
+                })
+            }, (sec: number) => `sec_${sec}`)
+          }
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+
+        Divider().strokeWidth(0.7).color(this.palette().divider)
+
+        this.SettingToggleRow('深色护眼模式', '在浅色清新薄荷与深青夜间界面间切换', this.settings.darkMode, (v: boolean) => {
+          this.toggleDarkMode(v);
+        })
+        this.SettingToggleRow('隐私遮罩（截图脱敏）', '自动隐藏经纬度、IP、路由 MAC 与小区编号', this.settings.privacyMaskEnabled, (v: boolean) => {
+          if (v !== this.settings.privacyMaskEnabled) {
+            this.togglePrivacyMask();
+          }
+        })
+        this.SettingToggleRow('保持屏幕常亮', '路测或长时间观察信号曲线时不息屏', this.settings.keepScreenOn, (v: boolean) => {
+          this.updateKeepScreenOn(v);
+        })
+        this.SettingToggleRow('离线演示数据模式', '使用内置模拟基站/WiFi/卫星数据预览全部图表', this.settings.demoMode, (v: boolean) => {
+          this.updateDemoMode(v);
+        })
+
+        Divider().strokeWidth(0.7).color(this.palette().divider)
+
+        Text('导出完整离线检测报告')
+          .fontSize(13.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textPrimary)
+
+        Row({ space: 10 }) {
+          Button('保存为 TXT 文件')
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(13)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().onPrimary)
+            .backgroundColor(this.palette().primary)
+            .borderRadius(14)
+            .onClick(() => {
+              this.showSettingsSheet = false;
+              this.handleExportTxt();
+            })
+
+          Button('复制完整文本')
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(13)
+            .fontColor(this.palette().textPrimary)
+            .backgroundColor(this.palette().subtleTile)
+            .border({ width: 1, color: this.palette().border })
+            .borderRadius(14)
+            .onClick(() => {
+              this.showSettingsSheet = false;
+              this.handleCopyReport();
+            })
+        }
+        .width('100%')
+
+        Text('纯离线声明：本应用未申请 ohos.permission.INTERNET 网络权限，全部信号、位置与硬件数据仅在您的手机本地采集与展示，绝不上传。')
+          .fontSize(11.5)
+          .lineHeight(17)
+          .fontColor(this.palette().primary)
+          .width('100%')
+          .padding(12)
+          .borderRadius(14)
+          .backgroundColor(this.palette().primarySoft)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 8, bottom: 28 })
+    }
+    .scrollBar(BarState.Off)
+    .width('100%')
+  }
+
+  @Builder
+  private NmeaSheetBuilder() {
+    Column({ space: 12 }) {
+      Row() {
+        Column({ space: 2 }) {
+          Text('NMEA-0183 原始报文')
+            .fontSize(17)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().textPrimary)
+          Text(`实时缓存最近 ${this.locationState.nmeaLogs.length} 条卫星语句`)
+            .fontSize(11.5)
+            .fontColor(this.palette().textMuted)
+        }
+        .alignItems(HorizontalAlign.Start)
+
+        Blank()
+
+        Row({ space: 8 }) {
+          Text('复制')
+            .fontSize(12)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().primary)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+            .borderRadius(50)
+            .backgroundColor(this.palette().primarySoft)
+            .onClick(() => {
+              this.handleCopyNmea();
+            })
+          Text('清空')
+            .fontSize(12)
+            .fontColor(this.palette().textSecondary)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+            .borderRadius(50)
+            .backgroundColor(this.palette().subtleTile)
+            .onClick(() => {
+              this.handleClearNmea();
+            })
+        }
+      }
+      .width('100%')
+
+      if (this.locationState.nmeaLogs.length === 0) {
+        Text('暂未收到 NMEA 报文，请授予位置权限并在室外空旷处接收卫星信号。')
+          .fontSize(12)
+          .fontColor(this.palette().textMuted)
+          .textAlign(TextAlign.Center)
+          .width('100%')
+          .padding({ top: 48, bottom: 48 })
+          .borderRadius(14)
+          .backgroundColor(this.palette().subtleTile)
+      } else {
+        Scroll() {
+          Column({ space: 6 }) {
+            ForEach(this.locationState.nmeaLogs.slice().reverse(), (entry: NmeaEntry, idx: number) => {
+              Text(entry.sentence)
+                .fontSize(11)
+                .fontFamily('monospace')
+                .fontColor(this.palette().textPrimary)
+                .width('100%')
+            }, (entry: NmeaEntry, idx: number) => `nmea_${idx}_${entry.timestampMs}`)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+        }
+        .width('100%')
+        .height(340)
+        .padding(12)
+        .borderRadius(14)
+        .backgroundColor(this.palette().subtleTile)
+        .border({ width: 0.8, color: this.palette().border })
+      }
+    }
+    .width('100%')
+    .padding({ left: 18, right: 18, top: 8, bottom: 24 })
+  }
+
+  @Builder
+  private MetricGuideOverlay() {
+    Stack({ alignContent: Alignment.Center }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('rgba(0, 0, 0, 0.45)')
+        .onClick(() => {
+          this.showMetricGuide = false;
+        })
+
+      Column({ space: 12 }) {
+        Text('蜂窝信号指标参考（离线指南）')
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().textPrimary)
+
+        Column({ space: 4 }) {
+          Text('RSRP（参考信号接收功率，dBm）')
+            .fontSize(12.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().primary)
+          Text('数值越接近 0 信号越强：\n• ≥ -85：极佳   • -85 ~ -100：良好\n• -100 ~ -112：一般   • < -112：较差')
+            .fontSize(12)
+            .lineHeight(18)
+            .fontColor(this.palette().textSecondary)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding(10)
+        .borderRadius(12)
+        .backgroundColor(this.palette().subtleTile)
+
+        Column({ space: 4 }) {
+          Text('RSRQ（参考信号接收质量，dB）')
+            .fontSize(12.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().primary)
+          Text('综合反映信号强度与小区干扰：\n• ≥ -8：极佳   • -8 ~ -12：良好\n• -12 ~ -16：一般   • < -16：干扰较重')
+            .fontSize(12)
+            .lineHeight(18)
+            .fontColor(this.palette().textSecondary)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding(10)
+        .borderRadius(12)
+        .backgroundColor(this.palette().subtleTile)
+
+        Column({ space: 4 }) {
+          Text('SINR（信噪比，dB）')
+            .fontSize(12.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().primary)
+          Text('直接影响 4G / 5G 实际速率：\n• ≥ 15：高速流畅   • 8 ~ 15：良好\n• 0 ~ 8：一般   • < 0：底噪过高易卡顿')
+            .fontSize(12)
+            .lineHeight(18)
+            .fontColor(this.palette().textSecondary)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding(10)
+        .borderRadius(12)
+        .backgroundColor(this.palette().subtleTile)
+
+        Button('知道了')
+          .width('100%')
+          .height(40)
+          .fontSize(13.5)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().onPrimary)
+          .backgroundColor(this.palette().primary)
+          .borderRadius(12)
+          .onClick(() => {
+            this.showMetricGuide = false;
+          })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .width('86%')
+      .padding(18)
+      .borderRadius(22)
+      .backgroundColor(this.palette().card)
+      .border({ width: 1, color: this.palette().border })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  build() {
+    Stack() {
+      Column() {
+        // Fresh Mint-Teal Top App Bar
+        Column() {
+          Row() {
+            Row({ space: 8 }) {
+              Text('清讯信号')
+                .fontSize(19)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().textPrimary)
+
+              Row({ space: 4 }) {
+                Column()
+                  .width(6)
+                  .height(6)
+                  .borderRadius(3)
+                  .backgroundColor(this.settings.demoMode ? this.palette().fair : this.palette().primary)
+                Text(this.settings.demoMode ? '演示' : '纯离线')
+                  .fontSize(10.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.settings.demoMode ? this.palette().fair : this.palette().primary)
+              }
+              .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+              .borderRadius(50)
+              .backgroundColor(this.settings.demoMode ? this.palette().fairBg : this.palette().primarySoft)
+            }
+            .alignItems(VerticalAlign.Center)
+
+            Blank()
+
+            Row({ space: 6 }) {
+              this.TopActionPill('隐', this.settings.privacyMaskEnabled, this.palette().primary, () => {
+                this.togglePrivacyMask();
+              })
+              this.TopActionPill('锁', this.settings.isFrozen, this.palette().fair, () => {
+                this.toggleFreeze();
+              })
+              this.TopActionPill(this.settings.darkMode ? '日' : '夜', this.settings.darkMode, this.palette().primary, () => {
+                this.toggleDarkMode();
+              })
+              this.TopActionPill('设', false, this.palette().primary, () => {
+                this.showSettingsSheet = true;
+              })
+            }
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+
+          Divider().strokeWidth(0.7).color(this.palette().divider)
+        }
+        .width('100%')
+        .backgroundColor(this.palette().card)
+        .bindSheet($$this.showSettingsSheet, this.SettingsSheetBuilder(), {
+          detents: [SheetSize.LARGE],
+          dragBar: true,
+          backgroundColor: this.palette().card
+        })
+
+        // Main Tab Content Area
+        Column() {
+          if (this.activeTab === AppTab.CELLULAR) {
+            CellularView({
+              simSlots: this.simSlots,
+              selectedSimSlot: this.selectedSimSlot,
+              selectedMetric: this.selectedCellularMetric,
+              latitude: this.locationState.latitude,
+              longitude: this.locationState.longitude,
+              privacyMask: this.settings.privacyMaskEnabled,
+              darkMode: this.settings.darkMode,
+              demoMode: this.settings.demoMode,
+              hasLocationPermission: this.hasLocationPermission,
+              onSelectSlot: (idx: number) => {
+                this.selectedSimSlot = idx;
+              },
+              onSelectMetric: (m: CellularMetricType) => {
+                this.selectedCellularMetric = m;
+              },
+              onShowMetricGuide: () => {
+                this.showMetricGuide = true;
+              },
+              onExportText: () => {
+                this.handleExportTxt();
+              },
+              onCopyReport: () => {
+                this.handleCopyReport();
+              },
+              onRequestPermission: () => {
+                this.requestLocationPermission();
+              },
+              onEnableDemoMode: () => {
+                this.updateDemoMode(true);
+              }
+            })
+          } else if (this.activeTab === AppTab.WIFI) {
+            WifiView({
+              wifi: this.wifiState,
+              bandFilter: this.wifiBandFilter,
+              listMode: this.wifiListMode,
+              privacyMask: this.settings.privacyMaskEnabled,
+              darkMode: this.settings.darkMode,
+              demoMode: this.settings.demoMode,
+              hasLocationPermission: this.hasLocationPermission,
+              onSelectBand: (b: WifiBandFilter) => {
+                this.wifiBandFilter = b;
+              },
+              onSelectListMode: (m: WifiListMode) => {
+                this.wifiListMode = m;
+              },
+              onRefreshScan: () => {
+                this.sampleAllOnce();
+                this.showToast('已刷新周边 WiFi 列表与信道分析');
+              },
+              onRequestPermission: () => {
+                this.requestLocationPermission();
+              },
+              onEnableDemoMode: () => {
+                this.updateDemoMode(true);
+              }
+            })
+          } else if (this.activeTab === AppTab.LOCATION) {
+            LocationView({
+              location: this.locationState,
+              usedOnlyFilter: this.locationUsedOnly,
+              privacyMask: this.settings.privacyMaskEnabled,
+              darkMode: this.settings.darkMode,
+              demoMode: this.settings.demoMode,
+              hasLocationPermission: this.hasLocationPermission,
+              onToggleUsedOnly: (usedOnly: boolean) => {
+                this.locationUsedOnly = usedOnly;
+              },
+              onOpenNmea: () => {
+                this.showNmeaSheet = true;
+              },
+              onCopyCoordinates: () => {
+                this.handleCopyCoordinates();
+              },
+              onRequestPermission: () => {
+                this.requestLocationPermission();
+              }
+            })
+          } else {
+            DeviceView({
+              device: this.deviceState,
+              darkMode: this.settings.darkMode
+            })
+          }
+        }
+        .layoutWeight(1)
+        .width('100%')
+
+        // Bottom Navigation Bar
+        Column() {
+          Divider().strokeWidth(0.7).color(this.palette().divider)
+          Row({ space: 6 }) {
+            this.BottomTabButton(AppTab.CELLULAR, '蜂窝', '📶')
+            this.BottomTabButton(AppTab.WIFI, 'WiFi', '📡')
+            this.BottomTabButton(AppTab.LOCATION, '位置', '🧭')
+            this.BottomTabButton(AppTab.DEVICE, '设备', '📱')
+          }
+          .width('100%')
+          .padding({ left: 10, right: 10, top: 6, bottom: 8 })
+        }
+        .width('100%')
+        .backgroundColor(this.palette().card)
+        .bindSheet($$this.showNmeaSheet, this.NmeaSheetBuilder(), {
+          detents: [SheetSize.MEDIUM, SheetSize.LARGE],
+          dragBar: true,
+          backgroundColor: this.palette().card
+        })
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(this.palette().canvas)
+
+      if (this.showMetricGuide) {
+        this.MetricGuideOverlay()
+      }
+    }
+    .width('100%')
+    .height('100%')
+  }
+}

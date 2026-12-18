@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "SignalClear offline signal diagnostics module"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "SignalClear offline entry ability"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "SignalClear"
+    },
+    {
+      "name": "perm_approx_location_reason",
+      "value": "Used offline to scan nearby Wi-Fi networks and approximate location locally without internet access"
+    },
+    {
+      "name": "perm_location_reason",
+      "value": "Used offline to read WGS-84 coordinates, GNSS satellite skyplot, and NMEA messages locally"
+    }
+  ]
+}

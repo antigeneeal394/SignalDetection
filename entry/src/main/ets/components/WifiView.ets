@@ -1,0 +1,589 @@
+import {
+  WifiAccessPoint,
+  WifiApGroup,
+  WifiBandFilter,
+  WifiListMode,
+  WifiTabState
+} from '../model/SignalModels';
+import { SignalConverters } from '../utils/SignalConverters';
+import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
+import { SignalTrendCanvas } from './SignalTrendCanvas';
+import { WifiChannelCanvas } from './WifiChannelCanvas';
+
+@Component
+export struct WifiView {
+  @Prop wifi: WifiTabState = {
+    wifiEnabled: false,
+    connected: {
+      isConnected: false,
+      ssid: '未连接 WiFi',
+      bssid: '-',
+      rssi: null,
+      linkSpeedMbps: null,
+      txLinkSpeedMbps: null,
+      rxLinkSpeedMbps: null,
+      frequencyMhz: null,
+      channel: null,
+      bandwidthMhz: null,
+      wifiStandard: 0,
+      wifiStandardName: '-',
+      securityType: '-',
+      deviceName: 'HarmonyOS',
+      ipv4Address: '-',
+      ipv6Address: '-',
+      gatewayIp: '-',
+      dnsServers: '-',
+      subnetMask: '-'
+    },
+    history: [],
+    scanResults: [],
+    lastScanTimeMs: 0
+  };
+  @Prop bandFilter: WifiBandFilter = WifiBandFilter.ALL;
+  @Prop listMode: WifiListMode = WifiListMode.AP;
+  @Prop privacyMask: boolean = false;
+  @Prop darkMode: boolean = false;
+  @Prop demoMode: boolean = false;
+  @Prop hasLocationPermission: boolean = false;
+
+  onSelectBand: (band: WifiBandFilter) => void = () => {};
+  onSelectListMode: (mode: WifiListMode) => void = () => {};
+  onRefreshScan: () => void = () => {};
+  onRequestPermission: () => void = () => {};
+  onEnableDemoMode: () => void = () => {};
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  private historySeries(): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < this.wifi.history.length; i++) {
+      out.push(this.wifi.history[i].rssi);
+    }
+    return out;
+  }
+
+  private bandOptions(): WifiBandFilter[] {
+    let has6G: boolean = false;
+    for (let i = 0; i < this.wifi.scanResults.length; i++) {
+      if (this.wifi.scanResults[i].band === WifiBandFilter.BAND_6G) {
+        has6G = true;
+        break;
+      }
+    }
+    if (has6G) {
+      return [WifiBandFilter.BAND_24G, WifiBandFilter.BAND_5G, WifiBandFilter.BAND_6G, WifiBandFilter.ALL];
+    }
+    return [WifiBandFilter.BAND_24G, WifiBandFilter.BAND_5G, WifiBandFilter.ALL];
+  }
+
+  private bandLabel(b: WifiBandFilter): string {
+    if (b === WifiBandFilter.ALL) return '全部';
+    return b.toString();
+  }
+
+  private groupedAps(): WifiApGroup[] {
+    return SignalConverters.groupWifiAccessPoints(this.wifi.scanResults, this.privacyMask);
+  }
+
+  private recommendedChannelsText(): string {
+    const rec: number[] = SignalConverters.recommendBest24GChannels(this.wifi.scanResults);
+    return rec.join(' / ');
+  }
+
+  private stdBadgeBg(std: number): string {
+    if (std >= 6) return this.palette().primarySoft;
+    if (std === 5) return this.palette().secondarySoft;
+    return this.palette().fairBg;
+  }
+
+  private stdBadgeFg(std: number): string {
+    if (std >= 6) return this.palette().primary;
+    if (std === 5) return this.palette().secondary;
+    return this.palette().fair;
+  }
+
+  @Builder
+  private SectionTitle(title: string, subtitle: string = '') {
+    Row({ space: 8 }) {
+      Column()
+        .width(4)
+        .height(16)
+        .borderRadius(4)
+        .backgroundColor(this.palette().primary)
+
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().textPrimary)
+        if (subtitle.length > 0) {
+          Text(subtitle)
+            .fontSize(11)
+            .fontColor(this.palette().textMuted)
+            .maxLines(1)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private PillChip(text: string, selected: boolean, onTap: () => void) {
+    Text(text)
+      .fontSize(11)
+      .fontWeight(selected ? FontWeight.Bold : FontWeight.Medium)
+      .fontColor(selected ? this.palette().onPrimary : this.palette().textSecondary)
+      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+      .borderRadius(50)
+      .backgroundColor(selected ? this.palette().primary : this.palette().subtleTile)
+      .border({ width: 0.8, color: selected ? this.palette().primary : this.palette().border })
+      .onClick(() => {
+        onTap();
+      })
+  }
+
+  @Builder
+  private MiniParamPill(label: string, val: string, weightVal: number = 1) {
+    Row({ space: 4 }) {
+      Text(label).fontSize(11).fontColor(this.palette().textMuted)
+      Text(val)
+        .fontSize(11)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.palette().textPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+    }
+    .layoutWeight(weightVal)
+    .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+    .borderRadius(10)
+    .backgroundColor(this.palette().subtleTile)
+  }
+
+  @Builder
+  private StandardCircle(std: number) {
+    Column() {
+      Text(std > 0 ? `${std}` : '-')
+        .fontSize(10)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.stdBadgeFg(std))
+    }
+    .width(22)
+    .height(22)
+    .borderRadius(11)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.stdBadgeBg(std))
+    .border({ width: 0.8, color: this.stdBadgeFg(std) })
+  }
+
+  build() {
+    Scroll() {
+      Column({ space: 12 }) {
+        if (!this.demoMode && !this.hasLocationPermission) {
+          Row({ space: 10 }) {
+            Text('授予位置权限后可读取周边 WiFi 信道与热点列表（纯离线）')
+              .fontSize(12)
+              .fontColor(this.palette().primary)
+              .layoutWeight(1)
+            Text('去授权')
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.palette().onPrimary)
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .borderRadius(50)
+              .backgroundColor(this.palette().primary)
+              .onClick(() => {
+                this.onRequestPermission();
+              })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .borderRadius(16)
+          .backgroundColor(this.palette().primarySoft)
+        }
+
+        // Connected WiFi Topology + 60s Trend Card
+        Column({ space: 12 }) {
+          Row() {
+            this.SectionTitle(
+              '已连接',
+              this.wifi.connected.isConnected ? this.wifi.connected.wifiStandardName : '当前无活跃 WiFi 链路'
+            )
+            Blank()
+            if (this.wifi.connected.isConnected) {
+              Text(
+                `${this.wifi.connected.rssi !== null ? `${this.wifi.connected.rssi} dBm` : '-'} · ` +
+                `${SignalConverters.qualityLabel(SignalConverters.gradeWifiRssi(this.wifi.connected.rssi))}`
+              )
+                .fontSize(11)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeWifiRssi(this.wifi.connected.rssi)))
+                .padding({ left: 9, right: 9, top: 4, bottom: 4 })
+                .borderRadius(50)
+                .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(this.wifi.connected.rssi)))
+            }
+          }
+          .width('100%')
+
+          if (!this.wifi.connected.isConnected) {
+            Text(this.wifi.wifiEnabled
+              ? 'WiFi 已开启，当前未连接到无线热点，下方仍可分析周边信道。'
+              : '当前手机 WiFi 未开启，请开启 WiFi 以检测无线信号。')
+              .fontSize(12)
+              .fontColor(this.palette().primary)
+              .width('100%')
+              .padding(12)
+              .borderRadius(12)
+              .backgroundColor(this.palette().primarySoft)
+          } else {
+            // 3-column topology panel (Phone <-> Link <-> Router)
+            Row({ space: 6 }) {
+              // Phone
+              Column({ space: 3 }) {
+                Column() {
+                  Text('本机').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().primary)
+                }
+                .width(36)
+                .height(36)
+                .borderRadius(18)
+                .justifyContent(FlexAlign.Center)
+                .backgroundColor(this.palette().primarySoft)
+
+                Text(this.wifi.connected.deviceName)
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.palette().textPrimary)
+                  .maxLines(1)
+                Text(SignalConverters.maskIfPrivate(this.wifi.connected.ipv4Address, this.privacyMask))
+                  .fontSize(11)
+                  .fontColor(this.palette().textSecondary)
+                  .maxLines(1)
+                if (this.wifi.connected.ipv6Address !== '-') {
+                  Text(SignalConverters.maskIfPrivate(this.wifi.connected.ipv6Address, this.privacyMask))
+                    .fontSize(9.5)
+                    .fontColor(this.palette().textMuted)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                }
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Center)
+
+              // Center link telemetry
+              Column({ space: 3 }) {
+                Text(SignalConverters.maskIfPrivate(this.wifi.connected.ssid, this.privacyMask, 3))
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.palette().primary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Text(this.wifi.connected.linkSpeedMbps !== null ? `${this.wifi.connected.linkSpeedMbps} Mbps` : '-')
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.palette().textPrimary)
+                Text(
+                  `${this.wifi.connected.frequencyMhz !== null ? `${this.wifi.connected.frequencyMhz} MHz` : '-'} · ` +
+                  `信道 ${this.wifi.connected.channel !== null ? `${this.wifi.connected.channel}` : '-'}`
+                )
+                  .fontSize(10.5)
+                  .fontColor(this.palette().textSecondary)
+                  .maxLines(1)
+                Text('◄━━━━━━►')
+                  .fontSize(10)
+                  .fontColor(this.palette().primary)
+                  .opacity(0.75)
+              }
+              .layoutWeight(1.18)
+              .alignItems(HorizontalAlign.Center)
+
+              // Router
+              Column({ space: 3 }) {
+                Column() {
+                  Text(this.wifi.connected.wifiStandard > 0 ? `W${this.wifi.connected.wifiStandard}` : 'AP')
+                    .fontSize(11)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(this.palette().secondary)
+                }
+                .width(36)
+                .height(36)
+                .borderRadius(18)
+                .justifyContent(FlexAlign.Center)
+                .backgroundColor(this.palette().secondarySoft)
+
+                Text(SignalConverters.maskIfPrivate(this.wifi.connected.gatewayIp, this.privacyMask))
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.palette().textPrimary)
+                  .maxLines(1)
+                Text(SignalConverters.maskIfPrivate(this.wifi.connected.bssid, this.privacyMask))
+                  .fontSize(9.5)
+                  .fontColor(this.palette().textSecondary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Text(this.wifi.connected.securityType)
+                  .fontSize(9.5)
+                  .fontColor(this.palette().textMuted)
+                  .maxLines(1)
+              }
+              .layoutWeight(1)
+              .alignItems(HorizontalAlign.Center)
+            }
+            .width('100%')
+            .padding({ left: 8, right: 8, top: 12, bottom: 12 })
+            .borderRadius(16)
+            .backgroundColor(this.palette().subtleTile)
+            .border({ width: 0.8, color: this.palette().divider })
+
+            // Local DHCP info pills
+            Row({ space: 6 }) {
+              this.MiniParamPill('DNS', SignalConverters.maskIfPrivate(this.wifi.connected.dnsServers, this.privacyMask), 1)
+              this.MiniParamPill('掩码', this.wifi.connected.subnetMask, 1)
+              this.MiniParamPill(
+                '频宽',
+                this.wifi.connected.bandwidthMhz !== null ? `${this.wifi.connected.bandwidthMhz}M` : '-',
+                0.68
+              )
+            }
+            .width('100%')
+
+            Divider().strokeWidth(0.7).color(this.palette().divider)
+
+            SignalTrendCanvas({
+              values: this.historySeries(),
+              minValue: -95,
+              maxValue: -30,
+              gridLevels: [-40, -65, -90],
+              unit: 'dBm',
+              accentColor: this.palette().secondary,
+              darkMode: this.darkMode
+            })
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(20)
+        .backgroundColor(this.palette().card)
+        .border({ width: 1, color: this.palette().border })
+
+        // Channel Spectrum Card
+        Column({ space: 10 }) {
+          Row() {
+            this.SectionTitle('信道分析')
+            Blank()
+            Row({ space: 5 }) {
+              ForEach(this.bandOptions(), (b: WifiBandFilter) => {
+                this.PillChip(this.bandLabel(b), this.bandFilter === b, () => {
+                  this.onSelectBand(b);
+                })
+              }, (b: WifiBandFilter) => `band_${b}`)
+            }
+          }
+          .width('100%')
+
+          WifiChannelCanvas({
+            accessPoints: this.wifi.scanResults,
+            bandFilter: this.bandFilter,
+            privacyMask: this.privacyMask,
+            darkMode: this.darkMode
+          })
+
+          if ((this.bandFilter === WifiBandFilter.BAND_24G || this.bandFilter === WifiBandFilter.ALL) && this.wifi.scanResults.length > 0) {
+            Text(`离线信道评估：2.4G 频段当前干扰较少、推荐优先使用 信道 ${this.recommendedChannelsText()}`)
+              .fontSize(11.5)
+              .fontColor(this.palette().primary)
+              .width('100%')
+              .padding({ left: 12, right: 12, top: 8, bottom: 8 })
+              .borderRadius(12)
+              .backgroundColor(this.palette().primarySoft)
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(20)
+        .backgroundColor(this.palette().card)
+        .border({ width: 1, color: this.palette().border })
+
+        // Hotspot List Card (MAC / AP mode toggle)
+        Column({ space: 10 }) {
+          Row() {
+            this.SectionTitle('热点列表', `共扫描到 ${this.wifi.scanResults.length} 个热点`)
+            Blank()
+            Row({ space: 5 }) {
+              Text('刷新')
+                .fontSize(11)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().primary)
+                .padding({ left: 9, right: 9, top: 4, bottom: 4 })
+                .borderRadius(50)
+                .backgroundColor(this.palette().primarySoft)
+                .onClick(() => {
+                  this.onRefreshScan();
+                })
+
+              this.PillChip('MAC', this.listMode === WifiListMode.MAC, () => {
+                this.onSelectListMode(WifiListMode.MAC);
+              })
+              this.PillChip('AP', this.listMode === WifiListMode.AP, () => {
+                this.onSelectListMode(WifiListMode.AP);
+              })
+            }
+          }
+          .width('100%')
+
+          if (this.wifi.scanResults.length === 0) {
+            Text('暂未发现周边 WiFi 热点，请检查 WiFi 与位置权限后点击「刷新」')
+              .fontSize(12)
+              .fontColor(this.palette().textMuted)
+              .textAlign(TextAlign.Center)
+              .width('100%')
+              .padding({ top: 18, bottom: 18 })
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+          } else if (this.listMode === WifiListMode.MAC) {
+            ForEach(this.wifi.scanResults, (ap: WifiAccessPoint, idx: number) => {
+              Column() {
+                Row({ space: 10 }) {
+                  this.StandardCircle(ap.wifiStandard)
+                  Column({ space: 2 }) {
+                    Row({ space: 6 }) {
+                      Text(ap.ssid.trim().length > 0 ? SignalConverters.maskIfPrivate(ap.ssid, this.privacyMask, 3) : '<隐藏网络>')
+                        .fontSize(13)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.palette().textPrimary)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      Text(ap.band.toString())
+                        .fontSize(10)
+                        .fontColor(this.palette().textSecondary)
+                        .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+                        .borderRadius(5)
+                        .backgroundColor(this.palette().subtleTile)
+                    }
+                    Text(
+                      `${SignalConverters.maskIfPrivate(ap.bssid, this.privacyMask)} · ` +
+                      `${ap.frequencyMhz} MHz · 信道 ${ap.channel} · ${ap.bandwidthMhz}M`
+                    )
+                      .fontSize(11)
+                      .fontColor(this.palette().textMuted)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+
+                  Text(`${ap.rssi} dBm`)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeWifiRssi(ap.rssi)))
+                    .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                    .borderRadius(8)
+                    .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(ap.rssi)))
+                }
+                .width('100%')
+                .padding({ top: 9, bottom: 9 })
+                .alignItems(VerticalAlign.Center)
+
+                if (idx < this.wifi.scanResults.length - 1) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+              }
+            }, (ap: WifiAccessPoint, idx: number) => `mac_${idx}_${ap.bssid}_${ap.frequencyMhz}`)
+          } else {
+            ForEach(this.groupedAps(), (grp: WifiApGroup, gIdx: number) => {
+              Column({ space: 6 }) {
+                Row({ space: 10 }) {
+                  this.StandardCircle(grp.primaryAp.wifiStandard)
+                  Column({ space: 2 }) {
+                    Row({ space: 6 }) {
+                      Text(grp.displayName)
+                        .fontSize(13)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.palette().textPrimary)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      if (grp.nodes.length > 1) {
+                        Text(`${grp.nodes.length} 节点`)
+                          .fontSize(10)
+                          .fontColor(this.palette().primary)
+                          .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+                          .borderRadius(6)
+                          .backgroundColor(this.palette().primarySoft)
+                      }
+                    }
+                    if (grp.nodes.length === 1) {
+                      Text(
+                        `${SignalConverters.maskIfPrivate(grp.primaryAp.bssid, this.privacyMask)} · ` +
+                        `${grp.primaryAp.frequencyMhz}MHz · CH ${grp.primaryAp.channel} · ${grp.primaryAp.bandwidthMhz}M`
+                      )
+                        .fontSize(11)
+                        .fontColor(this.palette().textMuted)
+                        .maxLines(1)
+                    }
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1)
+
+                  Text(`${grp.primaryAp.rssi} dBm`)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeWifiRssi(grp.primaryAp.rssi)))
+                    .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                    .borderRadius(8)
+                    .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(grp.primaryAp.rssi)))
+                }
+                .width('100%')
+                .alignItems(VerticalAlign.Center)
+
+                if (grp.nodes.length > 1) {
+                  Column({ space: 5 }) {
+                    ForEach(grp.nodes, (node: WifiAccessPoint, nIdx: number) => {
+                      Row() {
+                        Text(SignalConverters.maskIfPrivate(node.bssid, this.privacyMask))
+                          .fontSize(10.5)
+                          .fontColor(this.palette().textSecondary)
+                        Blank()
+                        Text(`${node.frequencyMhz}M · CH ${node.channel} · ${node.bandwidthMhz}M`)
+                          .fontSize(10.5)
+                          .fontColor(this.palette().textMuted)
+                        Blank()
+                        Text(`${node.rssi} dBm`)
+                          .fontSize(10.5)
+                          .fontWeight(FontWeight.Bold)
+                          .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeWifiRssi(node.rssi)))
+                      }
+                      .width('100%')
+                    }, (node: WifiAccessPoint, nIdx: number) => `node_${nIdx}_${node.bssid}`)
+                  }
+                  .width('100%')
+                  .padding({ left: 10, right: 10, top: 7, bottom: 7 })
+                  .borderRadius(10)
+                  .backgroundColor(this.palette().subtleTile)
+                }
+
+                if (gIdx < this.groupedAps().length - 1) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+              }
+              .width('100%')
+              .padding({ top: 8, bottom: 4 })
+            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}`)
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(20)
+        .backgroundColor(this.palette().card)
+        .border({ width: 1, color: this.palette().border })
+        .margin({ bottom: 12 })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    }
+    .scrollBar(BarState.Off)
+    .width('100%')
+    .height('100%')
+  }
+}

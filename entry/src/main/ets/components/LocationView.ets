@@ -1,0 +1,430 @@
+import {
+  GnssConstellation,
+  LocationTabState,
+  SatelliteInfo
+} from '../model/SignalModels';
+import { SignalConverters } from '../utils/SignalConverters';
+import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
+import { SatelliteSkyPlotCanvas } from './SatelliteSkyPlotCanvas';
+
+interface ConstellationSummary {
+  constellation: GnssConstellation;
+  used: number;
+  total: number;
+}
+
+@Component
+export struct LocationView {
+  @Prop location: LocationTabState = {
+    coordinateType: 'WGS-84',
+    longitude: null,
+    latitude: null,
+    provider: 'GNSS',
+    accuracyMeters: null,
+    altitudeMeters: null,
+    bearingDeg: null,
+    speedMps: null,
+    gnssHardware: 'HarmonyOS GNSS',
+    fixTimestampMs: null,
+    locationServiceEnabled: true,
+    satellites: [],
+    nmeaLogs: []
+  };
+  @Prop usedOnlyFilter: boolean = false;
+  @Prop privacyMask: boolean = false;
+  @Prop darkMode: boolean = false;
+  @Prop demoMode: boolean = false;
+  @Prop hasLocationPermission: boolean = false;
+
+  onToggleUsedOnly: (usedOnly: boolean) => void = () => {};
+  onOpenNmea: () => void = () => {};
+  onCopyCoordinates: () => void = () => {};
+  onRequestPermission: () => void = () => {};
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  private usedCount(): number {
+    let c: number = 0;
+    for (let i = 0; i < this.location.satellites.length; i++) {
+      if (this.location.satellites[i].usedInFix) {
+        c++;
+      }
+    }
+    return c;
+  }
+
+  private displayedSatellites(): SatelliteInfo[] {
+    if (!this.usedOnlyFilter) {
+      return this.location.satellites;
+    }
+    const list: SatelliteInfo[] = [];
+    for (let i = 0; i < this.location.satellites.length; i++) {
+      if (this.location.satellites[i].usedInFix) {
+        list.push(this.location.satellites[i]);
+      }
+    }
+    return list;
+  }
+
+  private constellationSummaries(): ConstellationSummary[] {
+    const order: GnssConstellation[] = [
+      GnssConstellation.GPS,
+      GnssConstellation.BEIDOU,
+      GnssConstellation.GLONASS,
+      GnssConstellation.GALILEO,
+      GnssConstellation.QZSS
+    ];
+    const result: ConstellationSummary[] = [];
+    for (let k = 0; k < order.length; k++) {
+      const c: GnssConstellation = order[k];
+      let used: number = 0;
+      let total: number = 0;
+      for (let i = 0; i < this.location.satellites.length; i++) {
+        if (this.location.satellites[i].constellation === c) {
+          total++;
+          if (this.location.satellites[i].usedInFix) {
+            used++;
+          }
+        }
+      }
+      result.push({ constellation: c, used: used, total: total });
+    }
+    return result;
+  }
+
+  private snrColor(cn0: number): string {
+    if (cn0 >= 35) return this.palette().excellent;
+    if (cn0 >= 25) return this.palette().good;
+    if (cn0 > 0) return this.palette().fair;
+    return this.palette().textMuted;
+  }
+
+  @Builder
+  private SectionTitle(title: string, subtitle: string = '') {
+    Row({ space: 8 }) {
+      Column()
+        .width(4)
+        .height(16)
+        .borderRadius(4)
+        .backgroundColor(this.palette().primary)
+
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().textPrimary)
+        if (subtitle.length > 0) {
+          Text(subtitle)
+            .fontSize(11)
+            .fontColor(this.palette().textMuted)
+            .maxLines(1)
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+    }
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  private MetricTileBox(label: string, value: string, highlight: boolean = false) {
+    Column({ space: 4 }) {
+      Text(label).fontSize(11).fontColor(this.palette().textMuted)
+      Text(value)
+        .fontSize(13)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(highlight ? this.palette().primary : this.palette().textPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+    }
+    .alignItems(HorizontalAlign.Start)
+    .layoutWeight(1)
+    .padding({ left: 10, right: 10, top: 9, bottom: 9 })
+    .borderRadius(14)
+    .backgroundColor(this.palette().subtleTile)
+    .border({ width: 0.8, color: this.palette().divider })
+  }
+
+  build() {
+    Scroll() {
+      Column({ space: 12 }) {
+        if (!this.demoMode && !this.hasLocationPermission) {
+          Row({ space: 10 }) {
+            Text('授予精确定位权限以接收离线 GNSS 卫星与 NMEA 原始报文')
+              .fontSize(12)
+              .fontColor(this.palette().primary)
+              .layoutWeight(1)
+            Text('去授权')
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.palette().onPrimary)
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .borderRadius(50)
+              .backgroundColor(this.palette().primary)
+              .onClick(() => {
+                this.onRequestPermission();
+              })
+          }
+          .width('100%')
+          .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+          .borderRadius(16)
+          .backgroundColor(this.palette().primarySoft)
+        }
+
+        // Location Data Card
+        Column({ space: 10 }) {
+          Row() {
+            this.SectionTitle(
+              '定位数据',
+              this.location.fixTimestampMs !== null
+                ? `最近更新 ${SignalConverters.formatTimeHms(this.location.fixTimestampMs)} · 离线卫星定位`
+                : '离线 GNSS 卫星直连（无需联网）'
+            )
+            Blank()
+            Row({ space: 6 }) {
+              Text(this.location.coordinateType)
+                .fontSize(11)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().primary)
+                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                .borderRadius(8)
+                .backgroundColor(this.palette().primarySoft)
+
+              if (this.location.latitude !== null && this.location.longitude !== null) {
+                Text('复制')
+                  .fontSize(11)
+                  .fontColor(this.palette().textSecondary)
+                  .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                  .borderRadius(8)
+                  .backgroundColor(this.palette().subtleTile)
+                  .border({ width: 0.8, color: this.palette().border })
+                  .onClick(() => {
+                    this.onCopyCoordinates();
+                  })
+              }
+            }
+          }
+          .width('100%')
+
+          if (!this.location.locationServiceEnabled && !this.demoMode) {
+            Text('系统定位服务未开启，请在系统设置中打开位置信息开关以接收卫星信号。')
+              .fontSize(11.5)
+              .fontColor(this.palette().fair)
+              .width('100%')
+              .padding(10)
+              .borderRadius(12)
+              .backgroundColor(this.palette().fairBg)
+          }
+
+          Row({ space: 8 }) {
+            this.MetricTileBox('经度', SignalConverters.maskCoordinate(this.location.longitude, this.privacyMask), true)
+            this.MetricTileBox('纬度', SignalConverters.maskCoordinate(this.location.latitude, this.privacyMask), true)
+          }
+          .width('100%')
+
+          Row({ space: 8 }) {
+            this.MetricTileBox('定位方式', this.location.provider)
+            this.MetricTileBox('精度', this.location.accuracyMeters !== null ? `${this.location.accuracyMeters.toFixed(1)} 米` : '-')
+            this.MetricTileBox('高度', this.location.altitudeMeters !== null ? `${this.location.altitudeMeters.toFixed(1)} 米` : '-')
+          }
+          .width('100%')
+
+          Row({ space: 8 }) {
+            this.MetricTileBox('方位', SignalConverters.bearingToCompass(this.location.bearingDeg))
+            this.MetricTileBox('速度', this.location.speedMps !== null ? `${(this.location.speedMps * 3.6).toFixed(1)} km/h` : '-')
+          }
+          .width('100%')
+
+          Row() {
+            this.MetricTileBox('GNSS 硬件', this.location.gnssHardware)
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(20)
+        .backgroundColor(this.palette().card)
+        .border({ width: 1, color: this.palette().border })
+
+        // NMEA Viewer Button
+        Button(`NMEA 原始报文 (${this.location.nmeaLogs.length} 条)`)
+          .width('100%')
+          .height(44)
+          .fontSize(13.5)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette().primary)
+          .backgroundColor(this.palette().card)
+          .border({ width: 1, color: this.palette().primary })
+          .borderRadius(16)
+          .onClick(() => {
+            this.onOpenNmea();
+          })
+
+        // Satellite Sky Plot Card
+        Column({ space: 12 }) {
+          Row() {
+            this.SectionTitle('卫星星空图', '实心光圈为参与定位，空心为已捕获')
+            Blank()
+            Text(`${this.usedCount()} / ${this.location.satellites.length} 颗`)
+              .fontSize(12)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.palette().primary)
+              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+              .borderRadius(50)
+              .backgroundColor(this.palette().primarySoft)
+          }
+          .width('100%')
+
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(this.constellationSummaries(), (item: ConstellationSummary) => {
+              Row({ space: 5 }) {
+                Column()
+                  .width(7)
+                  .height(7)
+                  .borderRadius(3.5)
+                  .backgroundColor(FreshTheme.constellationColor(this.palette(), item.constellation))
+                Text(`${item.constellation} ${item.used}/${item.total}`)
+                  .fontSize(11)
+                  .fontColor(this.palette().textPrimary)
+              }
+              .padding({ left: 9, right: 9, top: 4, bottom: 4 })
+              .margin({ right: 6, bottom: 6 })
+              .borderRadius(50)
+              .backgroundColor(this.palette().subtleTile)
+              .border({ width: 0.7, color: this.palette().divider })
+            }, (item: ConstellationSummary) => `const_${item.constellation}`)
+          }
+          .width('100%')
+
+          SatelliteSkyPlotCanvas({
+            satellites: this.location.satellites,
+            darkMode: this.darkMode
+          })
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(20)
+        .backgroundColor(this.palette().card)
+        .border({ width: 1, color: this.palette().border })
+
+        // Satellite Detail List Card
+        Column({ space: 10 }) {
+          Row() {
+            this.SectionTitle('卫星列表')
+            Blank()
+            Row({ space: 5 }) {
+              Text('全部')
+                .fontSize(11)
+                .fontWeight(!this.usedOnlyFilter ? FontWeight.Bold : FontWeight.Medium)
+                .fontColor(!this.usedOnlyFilter ? this.palette().onPrimary : this.palette().textSecondary)
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .borderRadius(50)
+                .backgroundColor(!this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
+                .onClick(() => {
+                  this.onToggleUsedOnly(false);
+                })
+              Text('已使用')
+                .fontSize(11)
+                .fontWeight(this.usedOnlyFilter ? FontWeight.Bold : FontWeight.Medium)
+                .fontColor(this.usedOnlyFilter ? this.palette().onPrimary : this.palette().textSecondary)
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .borderRadius(50)
+                .backgroundColor(this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
+                .onClick(() => {
+                  this.onToggleUsedOnly(true);
+                })
+            }
+          }
+          .width('100%')
+
+          if (this.displayedSatellites().length === 0) {
+            Text('室外开阔环境下可更快捕获多星座卫星信号')
+              .fontSize(12)
+              .fontColor(this.palette().textMuted)
+              .textAlign(TextAlign.Center)
+              .width('100%')
+              .padding({ top: 18, bottom: 18 })
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+          } else {
+            Row() {
+              Text('类型/ID').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25)
+              Text('方位/高度').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.4).textAlign(TextAlign.Center)
+              Text('MHz').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.1).textAlign(TextAlign.Center)
+              Text('信噪比').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center)
+              Text('历/星/用').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End)
+            }
+            .width('100%')
+            .padding({ left: 8, right: 8, top: 7, bottom: 7 })
+            .borderRadius(10)
+            .backgroundColor(this.palette().subtleTile)
+
+            ForEach(this.displayedSatellites(), (sat: SatelliteInfo, idx: number) => {
+              Column() {
+                Row() {
+                  Row({ space: 5 }) {
+                    Column()
+                      .width(7)
+                      .height(7)
+                      .borderRadius(3.5)
+                      .backgroundColor(FreshTheme.constellationColor(this.palette(), sat.constellation))
+                    Text(`${sat.constellation} ${sat.svid}`)
+                      .fontSize(12)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(this.palette().textPrimary)
+                  }
+                  .layoutWeight(1.25)
+
+                  Text(`${sat.azimuthDeg.toFixed(0)}° / ${sat.elevationDeg.toFixed(0)}°`)
+                    .fontSize(12)
+                    .fontColor(this.palette().textSecondary)
+                    .textAlign(TextAlign.Center)
+                    .layoutWeight(1.4)
+
+                  Text(sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-')
+                    .fontSize(12)
+                    .fontColor(this.palette().textSecondary)
+                    .textAlign(TextAlign.Center)
+                    .layoutWeight(1.1)
+
+                  Text(sat.cn0DbHz.toFixed(1))
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(this.snrColor(sat.cn0DbHz))
+                    .textAlign(TextAlign.Center)
+                    .layoutWeight(0.9)
+
+                  Text(`${sat.hasAlmanac ? '✓' : '-'} ${sat.hasEphemeris ? '✓' : '-'} ${sat.usedInFix ? '✓' : '-'}`)
+                    .fontSize(12)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(sat.usedInFix ? this.palette().excellent : this.palette().textMuted)
+                    .textAlign(TextAlign.End)
+                    .layoutWeight(1.05)
+                }
+                .width('100%')
+                .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+                .alignItems(VerticalAlign.Center)
+
+                if (idx < this.displayedSatellites().length - 1) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+              }
+            }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}`)
+          }
+        }
+        .width('100%')
+        .padding(16)
+        .borderRadius(20)
+        .backgroundColor(this.palette().card)
+        .border({ width: 1, color: this.palette().border })
+        .margin({ bottom: 12 })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+    }
+    .scrollBar(BarState.Off)
+    .width('100%')
+    .height('100%')
+  }
+}
