@@ -21,7 +21,6 @@ import { CellularCollector } from '../services/CellularCollector';
 import { WifiCollector } from '../services/WifiCollector';
 import { LocationGnssCollector } from '../services/LocationGnssCollector';
 import { DeviceInfoCollector } from '../services/DeviceInfoCollector';
-import { DemoDataProvider } from '../utils/DemoDataProvider';
 import { ExportResult, OfflineExporter } from '../utils/OfflineExporter';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { CellularView } from '../components/CellularView';
@@ -159,7 +158,6 @@ struct Index {
   private deviceCollector: DeviceInfoCollector = new DeviceInfoCollector();
   private locationCollector: LocationGnssCollector | null = null;
   private pollTimerId: number = -1;
-  private demoTick: number = 0;
   private isSampling: boolean = false;
 
   private palette(): FreshPalette {
@@ -205,14 +203,12 @@ struct Index {
       PersistentStorage.persistProp<boolean>('pref_darkMode', false);
       PersistentStorage.persistProp<boolean>('pref_privacyMaskEnabled', false);
       PersistentStorage.persistProp<boolean>('pref_keepScreenOn', false);
-      PersistentStorage.persistProp<boolean>('pref_demoMode', false);
 
       const accepted: boolean = AppStorage.get<boolean>('pref_privacyAccepted') ?? false;
       const refreshSec: number = AppStorage.get<number>('pref_refreshIntervalSec') ?? 2;
       const darkMode: boolean = AppStorage.get<boolean>('pref_darkMode') ?? false;
       const privacyMask: boolean = AppStorage.get<boolean>('pref_privacyMaskEnabled') ?? false;
       const keepOn: boolean = AppStorage.get<boolean>('pref_keepScreenOn') ?? false;
-      const demoMode: boolean = AppStorage.get<boolean>('pref_demoMode') ?? false;
 
       this.privacyAccepted = accepted;
       this.showPrivacyDialog = !accepted;
@@ -221,8 +217,7 @@ struct Index {
         darkMode: darkMode,
         privacyMaskEnabled: privacyMask,
         isFrozen: false,
-        keepScreenOn: keepOn,
-        demoMode: demoMode
+        keepScreenOn: keepOn
       };
       this.applyWindowTheme(darkMode);
       if (keepOn) {
@@ -260,7 +255,7 @@ struct Index {
     }
     if (this.locationCollector === null) {
       this.locationCollector = new LocationGnssCollector((loc: LocationTabState) => {
-        if (!this.settings.isFrozen && !this.settings.demoMode) {
+        if (!this.settings.isFrozen) {
           this.locationState = loc;
         }
       });
@@ -283,7 +278,7 @@ struct Index {
       return;
     }
     this.checkLocationPermission();
-    if (this.hasLocationPermission && !this.settings.demoMode && this.locationCollector !== null) {
+    if (this.hasLocationPermission && this.locationCollector !== null) {
       this.locationCollector.start();
     }
     this.restartPollingTimer();
@@ -350,7 +345,7 @@ struct Index {
       this.hasLocationPermission = approxStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED ||
         fineStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
 
-      if (this.hasLocationPermission && !this.settings.demoMode && this.locationCollector !== null) {
+      if (this.hasLocationPermission && this.locationCollector !== null) {
         this.locationCollector.start();
       }
     } catch (_err) {
@@ -365,8 +360,7 @@ struct Index {
     try {
       const ctx: common.UIAbilityContext | null = this.getAbilityContext();
       if (ctx === null) {
-        this.showToast('当前环境不支持弹窗授权，已为您切换离线演示模式');
-        this.updateDemoMode(true);
+        this.showToast('当前环境不支持弹窗授权，请前往系统设置授予位置权限');
         return;
       }
       const atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
@@ -401,16 +395,15 @@ struct Index {
       this.hasLocationPermission = granted;
       if (granted) {
         this.showToast('位置权限已授予，正在启动离线定位与 WiFi 扫描');
-        if (!this.settings.demoMode && this.locationCollector !== null) {
+        if (this.locationCollector !== null) {
           this.locationCollector.start();
         }
         this.sampleAllOnce();
       } else {
-        this.showToast('未授予位置权限，可在系统设置中开启或先体验演示模式');
+        this.showToast('未授予位置权限，可在系统设置中开启');
       }
     } catch (_err) {
-      this.showToast('当前环境不支持弹窗授权，已为您切换离线演示模式');
-      this.updateDemoMode(true);
+      this.showToast('请求位置权限失败，请前往系统设置授予位置权限');
     }
   }
 
@@ -422,21 +415,12 @@ struct Index {
     try {
       const filesDir: string = this.getFilesDir();
       const realDevice: DeviceTabState = this.deviceCollector.collect(filesDir);
-
-      if (this.settings.demoMode) {
-        this.demoTick++;
-        this.simSlots = DemoDataProvider.buildSimSlots(this.demoTick, this.simSlots);
-        this.wifiState = DemoDataProvider.buildWifi(this.demoTick, this.wifiState);
-        this.locationState = DemoDataProvider.buildLocation(this.demoTick);
-        this.deviceState = DemoDataProvider.buildDeviceFallback(realDevice);
-      } else {
-        const nextSlots: SimSlotState[] = await this.cellularCollector.collectSlots(this.simSlots);
-        const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState);
-        if (!this.settings.isFrozen && !this.settings.demoMode) {
-          this.simSlots = nextSlots;
-          this.wifiState = nextWifi;
-          this.deviceState = realDevice;
-        }
+      const nextSlots: SimSlotState[] = await this.cellularCollector.collectSlots(this.simSlots);
+      const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState);
+      if (!this.settings.isFrozen) {
+        this.simSlots = nextSlots;
+        this.wifiState = nextWifi;
+        this.deviceState = realDevice;
       }
     } finally {
       this.isSampling = false;
@@ -476,23 +460,20 @@ struct Index {
     darkMode: boolean,
     privacy: boolean,
     frozen: boolean,
-    keepOn: boolean,
-    demo: boolean
+    keepOn: boolean
   ): void {
     this.settings = {
       refreshIntervalSec: refreshSec,
       darkMode: darkMode,
       privacyMaskEnabled: privacy,
       isFrozen: frozen,
-      keepScreenOn: keepOn,
-      demoMode: demo
+      keepScreenOn: keepOn
     };
     try {
       AppStorage.setOrCreate<number>('pref_refreshIntervalSec', refreshSec);
       AppStorage.setOrCreate<boolean>('pref_darkMode', darkMode);
       AppStorage.setOrCreate<boolean>('pref_privacyMaskEnabled', privacy);
       AppStorage.setOrCreate<boolean>('pref_keepScreenOn', keepOn);
-      AppStorage.setOrCreate<boolean>('pref_demoMode', demo);
     } catch (_err) {
       // Ignore outside UI runtime
     }
@@ -505,8 +486,7 @@ struct Index {
       this.settings.darkMode,
       next,
       this.settings.isFrozen,
-      this.settings.keepScreenOn,
-      this.settings.demoMode
+      this.settings.keepScreenOn
     );
     this.showToast(next ? '已开启隐私遮罩（截图自动脱敏）' : '已关闭隐私遮罩');
   }
@@ -518,8 +498,7 @@ struct Index {
       this.settings.darkMode,
       this.settings.privacyMaskEnabled,
       next,
-      this.settings.keepScreenOn,
-      this.settings.demoMode
+      this.settings.keepScreenOn
     );
     this.showToast(next ? '已锁定当前数据，便于截图查看' : '已恢复实时采样');
   }
@@ -531,8 +510,7 @@ struct Index {
       next,
       this.settings.privacyMaskEnabled,
       this.settings.isFrozen,
-      this.settings.keepScreenOn,
-      this.settings.demoMode
+      this.settings.keepScreenOn
     );
     this.applyWindowTheme(next);
   }
@@ -543,8 +521,7 @@ struct Index {
       this.settings.darkMode,
       this.settings.privacyMaskEnabled,
       this.settings.isFrozen,
-      this.settings.keepScreenOn,
-      this.settings.demoMode
+      this.settings.keepScreenOn
     );
     this.restartPollingTimer();
     this.showToast(`采样间隔已调整为 ${sec} 秒`);
@@ -556,33 +533,9 @@ struct Index {
       this.settings.darkMode,
       this.settings.privacyMaskEnabled,
       this.settings.isFrozen,
-      enable,
-      this.settings.demoMode
-    );
-    this.applyKeepScreenOn(enable);
-  }
-
-  private updateDemoMode(enable: boolean): void {
-    this.demoTick = 0;
-    if (this.locationCollector !== null) {
-      if (enable) {
-        this.locationCollector.stop();
-      } else if (this.hasLocationPermission) {
-        this.locationCollector.start();
-      }
-    }
-    this.updateSettings(
-      this.settings.refreshIntervalSec,
-      this.settings.darkMode,
-      this.settings.privacyMaskEnabled,
-      false,
-      this.settings.keepScreenOn,
       enable
     );
-    this.simSlots = [createEmptySimSlot(0), createEmptySimSlot(1)];
-    this.wifiState = createEmptyWifiState();
-    this.sampleAllOnce();
-    this.showToast(enable ? '已切换至离线演示数据模式' : '已切换回本机硬件实时采样');
+    this.applyKeepScreenOn(enable);
   }
 
   private async handleExportTxt(): Promise<void> {
@@ -729,15 +682,6 @@ struct Index {
           darkMode: this.settings.darkMode,
           onToggleChange: (v: boolean) => {
             this.updateKeepScreenOn(v);
-          }
-        })
-        SettingToggleRow({
-          title: '离线演示数据模式',
-          subtitle: '使用内置模拟基站/WiFi/卫星数据预览全部图表',
-          checked: this.settings.demoMode,
-          darkMode: this.settings.darkMode,
-          onToggleChange: (v: boolean) => {
-            this.updateDemoMode(v);
           }
         })
 
@@ -1028,7 +972,7 @@ struct Index {
               .borderRadius(12)
               .backgroundColor(this.palette().subtleTile)
 
-            Text('2. 系统权限使用说明\n• 移动网络与 WiFi 信息（GET_NETWORK_INFO / GET_WIFI_INFO）：用于读取双卡制式、信号强度 dBm 及已连接 WiFi 的频率、速率与局域网信息。\n• 位置权限（APPROXIMATELY_LOCATION / LOCATION，按需可选）：仅在您主动授权后用于离线读取 GNSS 卫星星空图、NMEA 报文及周边 WiFi 信道分布。拒绝位置权限仍可正常查看蜂窝与设备硬件信息或体验离线演示模式。')
+            Text('2. 系统权限使用说明\n• 移动网络与 WiFi 信息（GET_NETWORK_INFO / GET_WIFI_INFO）：用于读取双卡制式、信号强度 dBm 及已连接 WiFi 的频率、速率与局域网信息。\n• 位置权限（APPROXIMATELY_LOCATION / LOCATION，按需可选）：仅在您主动授权后用于离线读取 GNSS 卫星星空图、NMEA 报文及周边 WiFi 信道分布。拒绝位置权限仍可正常查看蜂窝与设备硬件信息。')
               .fontSize(12)
               .lineHeight(18)
               .fontColor(this.palette().textPrimary)
@@ -1122,15 +1066,15 @@ struct Index {
                   .width(6)
                   .height(6)
                   .borderRadius(3)
-                  .backgroundColor(this.settings.demoMode ? this.palette().fair : this.palette().primary)
-                Text(this.settings.demoMode ? '演示' : '纯离线')
+                  .backgroundColor(this.palette().primary)
+                Text('纯离线')
                   .fontSize(10.5)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(this.settings.demoMode ? this.palette().fair : this.palette().primary)
+                  .fontColor(this.palette().primary)
               }
               .padding({ left: 8, right: 8, top: 3, bottom: 3 })
               .borderRadius(50)
-              .backgroundColor(this.settings.demoMode ? this.palette().fairBg : this.palette().primarySoft)
+              .backgroundColor(this.palette().primarySoft)
             }
             .alignItems(VerticalAlign.Center)
 
@@ -1199,7 +1143,6 @@ struct Index {
               longitude: this.locationState.longitude,
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
-              demoMode: this.settings.demoMode,
               hasLocationPermission: this.hasLocationPermission,
               onSelectSlot: (idx: number) => {
                 this.selectedSimSlot = idx;
@@ -1218,9 +1161,6 @@ struct Index {
               },
               onRequestPermission: () => {
                 this.requestLocationPermission();
-              },
-              onEnableDemoMode: () => {
-                this.updateDemoMode(true);
               }
             })
           } else if (this.activeTab === AppTab.WIFI) {
@@ -1230,7 +1170,6 @@ struct Index {
               listMode: this.wifiListMode,
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
-              demoMode: this.settings.demoMode,
               hasLocationPermission: this.hasLocationPermission,
               onSelectBand: (b: WifiBandFilter) => {
                 this.wifiBandFilter = b;
@@ -1244,9 +1183,6 @@ struct Index {
               },
               onRequestPermission: () => {
                 this.requestLocationPermission();
-              },
-              onEnableDemoMode: () => {
-                this.updateDemoMode(true);
               }
             })
           } else if (this.activeTab === AppTab.LOCATION) {
@@ -1255,7 +1191,6 @@ struct Index {
               usedOnlyFilter: this.locationUsedOnly,
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
-              demoMode: this.settings.demoMode,
               hasLocationPermission: this.hasLocationPermission,
               onToggleUsedOnly: (usedOnly: boolean) => {
                 this.locationUsedOnly = usedOnly;

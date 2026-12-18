@@ -109,14 +109,12 @@ export struct WifiView {
   @Prop listMode: WifiListMode = WifiListMode.AP;
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
-  @Prop demoMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
 
   onSelectBand: (band: WifiBandFilter) => void = () => {};
   onSelectListMode: (mode: WifiListMode) => void = () => {};
   onRefreshScan: () => void = () => {};
   onRequestPermission: () => void = () => {};
-  onEnableDemoMode: () => void = () => {};
 
   private palette(): FreshPalette {
     return FreshTheme.palette(this.darkMode);
@@ -161,7 +159,7 @@ export struct WifiView {
   build() {
     Scroll() {
       Column({ space: 12 }) {
-        if (!this.demoMode && !this.hasLocationPermission) {
+        if (!this.hasLocationPermission) {
           Row({ space: 10 }) {
             Text('授予位置权限后可读取周边 WiFi 信道与热点列表（纯离线）')
               .fontSize(12)

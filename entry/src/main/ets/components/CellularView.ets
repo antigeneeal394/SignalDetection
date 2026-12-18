@@ -60,7 +60,6 @@ export struct CellularView {
   @Prop longitude: number | null = null;
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
-  @Prop demoMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
 
   onSelectSlot: (idx: number) => void = () => {};
@@ -69,7 +68,6 @@ export struct CellularView {
   onExportText: () => void = () => {};
   onCopyReport: () => void = () => {};
   onRequestPermission: () => void = () => {};
-  onEnableDemoMode: () => void = () => {};
 
   private palette(): FreshPalette {
     return FreshTheme.palette(this.darkMode);
@@ -167,8 +165,8 @@ export struct CellularView {
   build() {
     Scroll() {
       Column({ space: 12 }) {
-        // Permission banner if real mode & location not granted yet
-        if (!this.demoMode && !this.hasLocationPermission) {
+        // Permission banner if location not granted yet
+        if (!this.hasLocationPermission) {
           Column({ space: 10 }) {
             Text('建议授予本地位置权限以启用完整信号检测')
               .fontSize(14)
@@ -178,31 +176,17 @@ export struct CellularView {
               .fontSize(12)
               .lineHeight(18)
               .fontColor(this.palette().textSecondary)
-            Row({ space: 10 }) {
-              Button('立即授权')
-                .layoutWeight(1)
-                .height(38)
-                .fontSize(13)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.palette().onPrimary)
-                .backgroundColor(this.palette().primary)
-                .borderRadius(12)
-                .onClick(() => {
-                  this.onRequestPermission();
-                })
-              Button('体验演示数据')
-                .layoutWeight(1)
-                .height(38)
-                .fontSize(13)
-                .fontColor(this.palette().textPrimary)
-                .backgroundColor(this.palette().subtleTile)
-                .border({ width: 1, color: this.palette().border })
-                .borderRadius(12)
-                .onClick(() => {
-                  this.onEnableDemoMode();
-                })
-            }
-            .width('100%')
+            Button('立即授权')
+              .width('100%')
+              .height(38)
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.palette().onPrimary)
+              .backgroundColor(this.palette().primary)
+              .borderRadius(12)
+              .onClick(() => {
+                this.onRequestPermission();
+              })
           }
           .alignItems(HorizontalAlign.Start)
           .width('100%')
@@ -415,7 +399,7 @@ export struct CellularView {
           .width('100%')
 
           if (this.currentSlot().servingCell.apiRestrictedHint) {
-            Text('提示：鸿蒙系统开放接口保护底层基站 PCI / 频点 / 邻小区标识，已通过官方公共接口持续监测运营商、制式与实时 dBm 信号强度（可在设置中切换演示模式预览完整字段）。')
+            Text('提示：鸿蒙系统开放接口保护底层基站 PCI / 频点 / 邻小区标识，已通过官方公共接口持续监测运营商、制式与实时 dBm 信号强度。')
               .fontSize(11)
               .lineHeight(16)
               .fontColor(this.palette().fair)
@@ -520,7 +504,7 @@ export struct CellularView {
           .width('100%')
 
           if (this.currentSlot().neighborCells.length === 0) {
-            Text('当前无公开邻小区列表数据（开启设置中的演示模式可查看效果）')
+            Text('当前无公开邻小区列表数据')
               .fontSize(12)
               .fontColor(this.palette().textMuted)
               .textAlign(TextAlign.Center)

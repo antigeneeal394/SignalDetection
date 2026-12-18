@@ -61,7 +61,6 @@ function preparePureArkTsModules() {
   const filesToStage = [
     'entry/src/main/ets/model/SignalModels.ets',
     'entry/src/main/ets/utils/SignalConverters.ets',
-    'entry/src/main/ets/utils/DemoDataProvider.ets',
     'entry/src/main/ets/utils/ReportFormatter.ets',
     'entry/src/main/ets/theme/FreshTheme.ets'
   ];
@@ -283,7 +282,6 @@ const tmpDir = preparePureArkTsModules();
 try {
   const models = await import(pathToFileURL(path.join(tmpDir, 'entry/src/main/ets/model/SignalModels.ts')).href);
   const convertersMod = await import(pathToFileURL(path.join(tmpDir, 'entry/src/main/ets/utils/SignalConverters.ts')).href);
-  const demoMod = await import(pathToFileURL(path.join(tmpDir, 'entry/src/main/ets/utils/DemoDataProvider.ts')).href);
   const reportMod = await import(pathToFileURL(path.join(tmpDir, 'entry/src/main/ets/utils/ReportFormatter.ts')).href);
   const themeMod = await import(pathToFileURL(path.join(tmpDir, 'entry/src/main/ets/theme/FreshTheme.ts')).href);
 
@@ -298,7 +296,6 @@ try {
     createDefaultSettings
   } = models;
   const { SignalConverters } = convertersMod;
-  const { DemoDataProvider } = demoMod;
   const { ReportFormatter } = reportMod;
   const { FreshTheme, LIGHT_PALETTE, DARK_PALETTE, CHANNEL_CURVE_COLORS } = themeMod;
 
@@ -535,80 +532,46 @@ try {
   });
 
   // =========================================================================
-  // Suite 4: DemoDataProvider Sliding Windows & Device Fallback
+  // Suite 4: Model Default Factories & Production No-Demo Enforcement
   // =========================================================================
-  suite('Suite 4: Demo Telemetry, Sliding Windows & Device Fallback', () => {
-    test('Empty state factories return safe defaults', () => {
+  suite('Suite 4: SignalModels Default Factories & Clean Production State', () => {
+    test('Empty state factories return safe, non-mock production defaults', () => {
       const slot = createEmptySimSlot(0);
       assert.equal(slot.hasSim, false);
+      assert.equal(slot.carrierName, '未插卡');
       assert.equal(slot.history.length, 0);
-      assert.equal(createEmptyWifiState().connected.isConnected, false);
-      assert.equal(createEmptyLocationState().coordinateType, 'WGS-84');
-      assert.equal(createEmptyDeviceState().hardware.storageTotalGb, 0);
+      assert.equal(slot.neighborCells.length, 0);
+
+      const wifi = createEmptyWifiState();
+      assert.equal(wifi.wifiEnabled, false);
+      assert.equal(wifi.connected.isConnected, false);
+      assert.equal(wifi.scanResults.length, 0);
+
+      const loc = createEmptyLocationState();
+      assert.equal(loc.coordinateType, 'WGS-84');
+      assert.equal(loc.latitude, null);
+      assert.equal(loc.longitude, null);
+      assert.equal(loc.satellites.length, 0);
+
+      const dev = createEmptyDeviceState();
+      assert.equal(dev.hardware.storageTotalGb, 0);
+      assert.equal(dev.hardware.brand, '-');
+
       const settings = createDefaultSettings();
       assert.equal(settings.refreshIntervalSec, 2);
-      assert.equal(settings.demoMode, false);
+      assert.equal(settings.darkMode, false);
       assert.equal(settings.privacyMaskEnabled, false);
+      assert.equal(settings.isFrozen, false);
+      assert.equal(settings.keepScreenOn, false);
+      assert.equal('demoMode' in settings, false, 'Production AppSettings must not include demoMode');
     });
 
-    test('Cellular demo provider seeds 19 points and caps sliding history at 32', () => {
-      let slots = [createEmptySimSlot(0), createEmptySimSlot(1)];
-      slots = DemoDataProvider.buildSimSlots(1, slots);
-      assert.equal(slots.length, 2);
-      assert.equal(slots[0].history.length, 19);
-      assert.equal(slots[1].history.length, 19);
-      assert.equal(slots[0].carrierName, '中国移动');
-      assert.equal(slots[1].carrierName, '中国电信');
-
-      for (let t = 2; t <= 45; t++) {
-        slots = DemoDataProvider.buildSimSlots(t, slots);
-      }
-      assert.equal(slots[0].history.length, 32);
-      assert.equal(slots[1].history.length, 32);
-      assert.ok(slots[0].servingCell.rsrp >= -118 && slots[0].servingCell.rsrp <= -68);
-      assert.ok(slots[0].neighborCells.length >= 5);
-    });
-
-    test('WiFi & GNSS demo providers maintain sorted scans, valid 32-point history, and 5 constellations', () => {
-      let wifi = createEmptyWifiState();
-      wifi = DemoDataProvider.buildWifi(1, wifi);
-      assert.equal(wifi.history.length, 19);
-      for (let t = 2; t <= 45; t++) {
-        wifi = DemoDataProvider.buildWifi(t, wifi);
-      }
-      assert.equal(wifi.history.length, 32);
-      for (let i = 1; i < wifi.scanResults.length; i++) {
-        assert.ok(wifi.scanResults[i - 1].rssi >= wifi.scanResults[i].rssi, 'Scan results must be sorted by RSSI desc');
-      }
-
-      const loc = DemoDataProvider.buildLocation(3);
-      assert.equal(loc.satellites.length, 14);
-      const constellations = new Set(loc.satellites.map((s) => s.constellation));
-      assert.ok(constellations.has(GnssConstellation.GPS));
-      assert.ok(constellations.has(GnssConstellation.BEIDOU));
-      assert.ok(constellations.has(GnssConstellation.GLONASS));
-      assert.ok(constellations.has(GnssConstellation.GALILEO));
-      assert.ok(constellations.has(GnssConstellation.QZSS));
-      for (const sat of loc.satellites) {
-        assert.ok(sat.azimuthDeg >= 0 && sat.azimuthDeg <= 360);
-        assert.ok(sat.elevationDeg >= 0 && sat.elevationDeg <= 90);
-      }
-      assert.ok(loc.nmeaLogs.length >= 4);
-      assert.ok(loc.nmeaLogs.every((n) => n.sentence.startsWith('$')));
-    });
-
-    test('buildDeviceFallback falls back on empty hardware and preserves real hardware', () => {
-      const emptyDev = createEmptyDeviceState();
-      const fb = DemoDataProvider.buildDeviceFallback(emptyDev);
-      assert.equal(fb.hardware.brand, 'HUAWEI');
-      assert.ok(fb.hardware.storageTotalGb > 100);
-
-      const realDev = createEmptyDeviceState();
-      realDev.hardware.brand = 'HUAWEI';
-      realDev.hardware.marketName = 'HUAWEI Mate 90 Pro';
-      realDev.hardware.storageTotalGb = 512;
-      const kept = DemoDataProvider.buildDeviceFallback(realDev);
-      assert.equal(kept.hardware.marketName, 'HUAWEI Mate 90 Pro');
+    test('Production app source contains zero DemoDataProvider or mock data files', () => {
+      assert.equal(
+        fs.existsSync(path.join(REPO_ROOT, 'entry/src/main/ets/utils/DemoDataProvider.ets')),
+        false,
+        'DemoDataProvider.ets must be removed for AppGallery production release'
+      );
     });
   });
 
@@ -616,33 +579,114 @@ try {
   // Suite 5: Offline Diagnostic Report Formatter & Privacy Redaction
   // =========================================================================
   suite('Suite 5: Offline ReportFormatter & Privacy Redaction', () => {
-    test('Full demo report contains all 4 diagnostic sections', () => {
-      const slots = DemoDataProvider.buildSimSlots(1, [createEmptySimSlot(0), createEmptySimSlot(1)]);
-      const wifi = DemoDataProvider.buildWifi(1, createEmptyWifiState());
-      const loc = DemoDataProvider.buildLocation(1);
-      const dev = DemoDataProvider.buildDeviceFallback(createEmptyDeviceState());
-      const settings = { ...createDefaultSettings(), demoMode: true, privacyMaskEnabled: false };
+    const buildTestSnapshot = () => {
+      const slot1 = createEmptySimSlot(0);
+      slot1.hasSim = true;
+      slot1.carrierName = '中国移动';
+      slot1.mcc = '460';
+      slot1.mnc = '00';
+      slot1.regStateLabel = '正常服务';
+      slot1.servingCell = {
+        ...slot1.servingCell,
+        dataNetworkType: '5G NR',
+        cellType: '5G NR SA',
+        band: 'N41',
+        arfcn: 504990,
+        pci: 318,
+        tac: 28419,
+        rsrp: -90,
+        rsrq: -10,
+        sinr: 12.5
+      };
+      slot1.neighborCells = [
+        { cellType: 'NR', band: 'N28', arfcn: 154570, pci: 89, rssi: null, rsrp: -97, rsrq: -12 }
+      ];
+      const slot2 = createEmptySimSlot(1);
 
-      const txt = ReportFormatter.buildFullTextReport(slots, wifi, loc, dev, settings, 1766048400000);
+      const wifi = createEmptyWifiState();
+      wifi.wifiEnabled = true;
+      wifi.connected = {
+        ...wifi.connected,
+        isConnected: true,
+        ssid: 'Office-5G',
+        bssid: '60:a3:e3:0d:7c:ec',
+        rssi: -58,
+        linkSpeedMbps: 866,
+        frequencyMhz: 5180,
+        channel: 36,
+        bandwidthMhz: 80,
+        wifiStandard: 6,
+        wifiStandardName: '802.11AX (Wi-Fi 6)',
+        securityType: 'WPA2-PSK',
+        ipv4Address: '192.168.2.39',
+        gatewayIp: '192.168.2.1',
+        dnsServers: '192.168.2.1',
+        subnetMask: '255.255.255.0'
+      };
+      wifi.scanResults = [
+        {
+          ssid: 'Office-5G',
+          bssid: '60:a3:e3:0d:7c:ec',
+          rssi: -58,
+          frequencyMhz: 5180,
+          channel: 36,
+          centerChannel: 42,
+          bandwidthMhz: 80,
+          wifiStandard: 6,
+          band: WifiBandFilter.BAND_5G,
+          securityLabel: 'WPA2-PSK'
+        }
+      ];
+
+      const loc = createEmptyLocationState();
+      loc.longitude = 106.748801;
+      loc.latitude = 26.621604;
+      loc.accuracyMeters = 4.5;
+      loc.altitudeMeters = 1084.2;
+      loc.bearingDeg = 346;
+      loc.satellites = [
+        { svid: 1, constellation: GnssConstellation.GPS, azimuthDeg: 140, elevationDeg: 48, cn0DbHz: 36, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
+        { svid: 6, constellation: GnssConstellation.BEIDOU, azimuthDeg: 78, elevationDeg: 64, cn0DbHz: 42, carrierFrequencyMhz: 1561.1, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
+        { svid: 14, constellation: GnssConstellation.GLONASS, azimuthDeg: 300, elevationDeg: 20, cn0DbHz: 25, carrierFrequencyMhz: 1602.0, hasAlmanac: true, hasEphemeris: false, usedInFix: false }
+      ];
+
+      const dev = createEmptyDeviceState();
+      dev.hardware.brand = 'HUAWEI';
+      dev.hardware.marketName = 'HUAWEI Mate 90 Pro';
+      dev.hardware.model = 'MTL-AL00';
+      dev.hardware.storageUsedGb = 128.5;
+      dev.hardware.storageTotalGb = 512.0;
+      dev.battery.levelPercent = 82;
+      dev.battery.voltageVolts = 4.05;
+      dev.battery.temperatureCelsius = 28.0;
+      dev.system.distributionOSVersion = '6.0.0';
+      dev.system.sdkApiVersion = 20;
+
+      return { slots: [slot1, slot2], wifi, loc, dev };
+    };
+
+    test('Full report contains all 4 diagnostic sections and offline collection label', () => {
+      const snap = buildTestSnapshot();
+      const settings = { ...createDefaultSettings(), privacyMaskEnabled: false };
+
+      const txt = ReportFormatter.buildFullTextReport(snap.slots, snap.wifi, snap.loc, snap.dev, settings, 1766048400000);
+      assert.ok(txt.includes('数据模式: 本机硬件实时采集（纯离线）'));
       assert.ok(txt.includes('【一、蜂窝移动网络信号】'));
       assert.ok(txt.includes('【二、WiFi 无线信号】'));
       assert.ok(txt.includes('【三、位置与 GNSS 卫星】'));
       assert.ok(txt.includes('【四、设备与系统信息】'));
       assert.ok(txt.includes('中国移动'));
-      assert.ok(txt.includes('GZCYB-5G'));
+      assert.ok(txt.includes('Office-5G'));
       assert.ok(txt.includes('192.168.2.39'));
       assert.ok(txt.includes('60:a3:e3:0d:7c:ec'));
-      assert.ok(txt.includes('参与定位 10 / 可见 14'));
+      assert.ok(txt.includes('参与定位 2 / 可见 3'));
     });
 
     test('Privacy mask redacts IP, gateway, BSSID, TAC, SSID, and coordinates in exported report', () => {
-      const slots = DemoDataProvider.buildSimSlots(1, [createEmptySimSlot(0), createEmptySimSlot(1)]);
-      const wifi = DemoDataProvider.buildWifi(1, createEmptyWifiState());
-      const loc = DemoDataProvider.buildLocation(1);
-      const dev = DemoDataProvider.buildDeviceFallback(createEmptyDeviceState());
-      const settings = { ...createDefaultSettings(), demoMode: true, privacyMaskEnabled: true };
+      const snap = buildTestSnapshot();
+      const settings = { ...createDefaultSettings(), privacyMaskEnabled: true };
 
-      const txt = ReportFormatter.buildFullTextReport(slots, wifi, loc, dev, settings, 1766048400000);
+      const txt = ReportFormatter.buildFullTextReport(snap.slots, snap.wifi, snap.loc, snap.dev, settings, 1766048400000);
       assert.ok(txt.includes('已开启（敏感信息已脱敏）'));
       assert.ok(!txt.includes('192.168.2.39'), 'Raw IPv4 must be redacted');
       assert.ok(!txt.includes('192.168.2.1'), 'Raw gateway/DNS must be redacted');
@@ -846,9 +890,9 @@ try {
       }
     });
 
-    test('All .ets source files pass strict ArkTS syntax, delimiter, import & banned-pattern checks', () => {
+    test('All .ets source files pass strict ArkTS syntax, delimiter, import, zero-demo & banned-pattern checks', () => {
       const etsFiles = walkFiles(path.join(REPO_ROOT, 'entry/src/main/ets'), (f) => f.endsWith('.ets'));
-      assert.ok(etsFiles.length >= 20, `Expected >=20 .ets files, found ${etsFiles.length}`);
+      assert.ok(etsFiles.length >= 19, `Expected >=19 .ets files, found ${etsFiles.length}`);
 
       for (const absPath of etsFiles) {
         const rel = path.relative(REPO_ROOT, absPath);
@@ -861,6 +905,7 @@ try {
         assert.ok(!/locationScenario\s*:\s*0x/.test(codeOnly), `Banned numeric locationScenario in ${rel}`);
         assert.ok(!/\bArray\.from\s*\(/.test(codeOnly), `Banned Array.from() in strict ArkTS: ${rel}`);
         assert.ok(!/:\s*any\b/.test(codeOnly), `Banned explicit 'any' type in ${rel}`);
+        assert.ok(!/DemoDataProvider|demoMode|pref_demoMode/.test(src), `Banned demo/test code found in ${rel}`);
 
         // Verify all relative imports point to existing .ets files
         for (const m of src.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {

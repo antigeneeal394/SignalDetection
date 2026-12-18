@@ -34,7 +34,6 @@ export struct LocationView {
   @Prop usedOnlyFilter: boolean = false;
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
-  @Prop demoMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
 
   onToggleUsedOnly: (usedOnly: boolean) => void = () => {};
@@ -105,7 +104,7 @@ export struct LocationView {
   build() {
     Scroll() {
       Column({ space: 12 }) {
-        if (!this.demoMode && !this.hasLocationPermission) {
+        if (!this.hasLocationPermission) {
           Row({ space: 10 }) {
             Text('授予精确定位权限以接收离线 GNSS 卫星与 NMEA 原始报文')
               .fontSize(12)
@@ -164,7 +163,7 @@ export struct LocationView {
           }
           .width('100%')
 
-          if (!this.location.locationServiceEnabled && !this.demoMode) {
+          if (!this.location.locationServiceEnabled) {
             Text('系统定位服务未开启，请在系统设置中打开位置信息开关以接收卫星信号。')
               .fontSize(11.5)
               .fontColor(this.palette().fair)

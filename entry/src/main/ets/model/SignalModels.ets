@@ -235,7 +235,6 @@ export interface AppSettings {
   privacyMaskEnabled: boolean;
   isFrozen: boolean;
   keepScreenOn: boolean;
-  demoMode: boolean;
 }
 
 export function createEmptyServingCell(): ServingCellInfo {
@@ -375,7 +374,6 @@ export function createDefaultSettings(): AppSettings {
     darkMode: false,
     privacyMaskEnabled: false,
     isFrozen: false,
-    keepScreenOn: false,
-    demoMode: false
+    keepScreenOn: false
   };
 }

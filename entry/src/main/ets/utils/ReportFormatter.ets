@@ -33,7 +33,7 @@ export class ReportFormatter {
     lines.push('      清讯信号 · 鸿蒙离线检测诊断报告');
     lines.push('========================================');
     lines.push(`生成时间: ${SignalConverters.formatDateTime(nowMs)}`);
-    lines.push(`数据模式: ${settings.demoMode ? '离线演示数据' : '本机硬件实时采集（纯离线）'}`);
+    lines.push('数据模式: 本机硬件实时采集（纯离线）');
     lines.push(`隐私遮罩: ${privacy ? '已开启（敏感信息已脱敏）' : '未开启'}`);
     lines.push('');
 

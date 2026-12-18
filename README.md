@@ -29,14 +29,12 @@
    - **纯离线声明**：`entry/src/main/module.json5` 未申请 `ohos.permission.INTERNET`
    - **隐私遮罩（隐）**：一键脱敏经纬度、IP、MAC 与小区编号，方便安全截图
    - **锁定刷新（锁）**：一键暂停实时刷新定格页面
-   - **离线演示模式**：可在设置中一键切换内置模拟基站 / WiFi / 卫星数据，便于在 DevEco Studio Previewer 或无卡设备上完整预览图表
 
 ## 在 DevEco Studio 中打开与运行
 
 1. 使用 **DevEco Studio** 直接选择仓库根目录 `SignalDetection` 打开即可自动识别工程（`build-profile.json5` + `oh-package.json5` + `hvigorfile.ts`）。
 2. 如 IDE 提示同步（Sync），点击 **Sync Now** 即可（无第三方外网依赖，离线可同步）。
-3. 预览界面：打开 `entry/src/main/ets/pages/Index.ets` 点击右侧 **Previewer**（在预览器中打开右上角「设」→「离线演示数据模式」即可预览全部动态图表）。
-4. 真机运行：在 `File -> Project Structure -> Signing Configs` 勾选自动签名后点击 ▶ 运行。
+3. 真机运行：在 `File -> Project Structure -> Signing Configs` 配置签名后点击 ▶ 运行，即可在鸿蒙真机上实时采集蜂窝、WiFi、GNSS 与设备硬件数据。
 
 ## 自动化测试与上架文档
 
