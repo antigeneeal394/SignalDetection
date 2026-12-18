@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>清讯信号（SignalClear）隐私政策</title>
+  <style>
+    :root {
+      --bg: #F3F8F8;
+      --card: #FFFFFF;
+      --primary: #0D9488;
+      --primary-soft: #E0F5F2;
+      --text: #0F292A;
+      --sub: #476669;
+      --muted: #6E8A8D;
+      --border: #D9EAE9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "HarmonyOS Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      line-height: 1.72;
+    }
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: linear-gradient(135deg, #26D1B8 0%, #0D9488 58%, #0284C7 100%);
+      color: #FFFFFF;
+      padding: 28px 24px;
+      border-radius: 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 10px 28px rgba(13, 148, 136, 0.16);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 999px;
+      padding: 3px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+    .hero h1 {
+      margin: 0 0 6px;
+      font-size: 24px;
+      line-height: 1.3;
+    }
+    .hero p {
+      margin: 0;
+      font-size: 13.5px;
+      opacity: 0.94;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin-bottom: 14px;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 17px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h2::before {
+      content: "";
+      display: inline-block;
+      width: 4px;
+      height: 17px;
+      border-radius: 4px;
+      background: var(--primary);
+    }
+    p, li {
+      font-size: 14.5px;
+      color: var(--sub);
+    }
+    ul {
+      padding-left: 20px;
+      margin: 8px 0 0;
+    }
+    li { margin-bottom: 6px; }
+    .highlight {
+      background: var(--primary-soft);
+      color: #0B6E65;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      margin-top: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: #F7FCFB;
+      color: var(--text);
+      font-weight: 600;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      background: #EEF7F6;
+      color: #0B6E65;
+      padding: 2px 6px;
+      border-radius: 6px;
+      word-break: break-all;
+    }
+    .footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12.5px;
+      margin-top: 22px;
+    }
+    @media (max-width: 600px) {
+      .hero { padding: 22px 18px; }
+      .card { padding: 16px 16px; }
+      th, td { padding: 8px 6px; font-size: 12.5px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header class="hero">
+      <div class="badge">纯离线 · 零联网权限 · HarmonyOS NEXT</div>
+      <h1>清讯信号（SignalClear）隐私政策</h1>
+      <p>更新日期：2026年12月18日 ｜ 生效日期：2026年12月18日</p>
+    </header>
+
+    <section class="card">
+      <h2>一、核心隐私承诺</h2>
+      <p>欢迎使用「清讯信号」（SignalClear）。本应用是一款面向 HarmonyOS NEXT 设备的本地手机信号与硬件检测工具。我们严格遵循最小必要与本地优先原则：</p>
+      <ul>
+        <li><strong>零互联网权限</strong>：应用未申请 <code>ohos.permission.INTERNET</code> 权限，无法通过网络发送或上传任何数据。</li>
+        <li><strong>零数据上传</strong>：所有蜂窝基站信号、WiFi 热点与信道、GNSS 卫星定位及设备硬件信息，均仅在您的设备本地实时读取和展示。</li>
+        <li><strong>零第三方 SDK</strong>：不包含任何广告、统计分析、崩溃收集或社交分享 SDK。</li>
+        <li><strong>免账号使用</strong>：无需注册或登录账号，不收集姓名、手机号、邮箱等个人身份信息。</li>
+      </ul>
+      <div class="highlight">
+        在您首次打开应用并主动点击隐私弹窗中的「同意并进入」之前，本应用不会读取任何蜂窝、WiFi、位置或硬件参数；点击「暂不同意并退出」将立即退出应用。
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>二、系统权限使用清单</h2>
+      <p>本应用仅使用以下 4 项鸿蒙公开系统权限，且全部数据仅限本地展示：</p>
+      <table>
+        <thead>
+          <tr>
+            <th>权限标识</th>
+            <th>授权方式</th>
+            <th>使用目的</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>ohos.permission.GET_NETWORK_INFO</code></td>
+            <td>安装时自动授予</td>
+            <td>本地读取双卡网络制式（4G/5G）、运营商名称及信号强度（RSRP/RSRQ/SINR）。</td>
+          </tr>
+          <tr>
+            <td><code>ohos.permission.GET_WIFI_INFO</code></td>
+            <td>安装时自动授予</td>
+            <td>本地读取已连接 WiFi 的名称、速率、频段、信道与信号强度（RSSI）。</td>
+          </tr>
+          <tr>
+            <td><code>ohos.permission.APPROXIMATELY_LOCATION</code></td>
+            <td>用户按需弹窗授权</td>
+            <td>仅在您主动授权后用于本地扫描周边 WiFi 信道占用与获取粗略位置。</td>
+          </tr>
+          <tr>
+            <td><code>ohos.permission.LOCATION</code></td>
+            <td>用户按需弹窗授权</td>
+            <td>仅在您主动授权后用于本地显示高精度经纬度、GNSS 卫星星空图与 NMEA 报文。</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>三、本地存储与主动导出</h2>
+      <ul>
+        <li><strong>本地偏好保存</strong>：应用通过鸿蒙原生 <code>PersistentStorage</code> 仅在设备本地保存隐私同意状态、采样刷新频率、深色模式、隐私遮罩、屏幕常亮及演示模式开关。</li>
+        <li><strong>用户主动导出</strong>：仅在您手动点击「保存为 TXT 文件」或「复制」时，检测快照文本才会被保存至您选择的本地目录或写入系统剪贴板。</li>
+        <li><strong>一键脱敏遮罩</strong>：您可随时点击顶部「隐」按钮对经纬度、IP、路由 MAC 与小区编号进行自动打码，便于安全截图。</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>四、您的权利与联系方式</h2>
+      <ul>
+        <li><strong>随时撤回权限</strong>：您可在系统「设置 → 应用和元服务 → 清讯信号 → 权限」中随时关闭位置权限，关闭后仍可正常使用蜂窝信号与设备硬件检测功能。</li>
+        <li><strong>彻底删除数据</strong>：直接卸载本应用即可清除全部本地偏好记录，无任何云端残留。</li>
+        <li><strong>联系开发者</strong>：如对本隐私政策有任何疑问，请通过项目支持页面联系我们：<code>https://github.com/antigeneeal394/SignalDetection/issues</code>（正式上架前可在此补充您的开发者联系邮箱）。</li>
+      </ul>
+    </section>
+
+    <footer class="footer">
+      清讯信号（SignalClear）v1.0.0 · 鸿蒙纯离线信号检测工具
+    </footer>
+  </main>
+</body>
+</html>

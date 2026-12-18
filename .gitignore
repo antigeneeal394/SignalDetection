@@ -14,5 +14,10 @@ local.properties
 *.app
 *.hsp
 *.har
+*.p12
+*.cer
+*.csr
+*.p7b
+*.jks
 *.log
 .DS_Store

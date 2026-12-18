@@ -25,11 +25,14 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, TAG, 'EntryAbility onWindowStageCreate');
     windowStage.getMainWindow().then((win: window.Window) => {
       AppStorage.setOrCreate<window.Window>('mainWindow', win);
+      const isDark: boolean = AppStorage.get<boolean>('pref_darkMode') ?? false;
+      const barBg: string = isDark ? '#122224' : '#FFFFFF';
+      const barFg: string = isDark ? '#EAF6F5' : '#0F292A';
       win.setWindowSystemBarProperties({
-        statusBarColor: '#FFFFFF',
-        statusBarContentColor: '#0F292A',
-        navigationBarColor: '#FFFFFF',
-        navigationBarContentColor: '#0F292A'
+        statusBarColor: barBg,
+        statusBarContentColor: barFg,
+        navigationBarColor: barBg,
+        navigationBarContentColor: barFg
       }).catch((err: BusinessError) => {
         hilog.warn(DOMAIN, TAG, 'setWindowSystemBarProperties failed: %{public}s', err.message);
       });

@@ -37,3 +37,14 @@
 2. 如 IDE 提示同步（Sync），点击 **Sync Now** 即可（无第三方外网依赖，离线可同步）。
 3. 预览界面：打开 `entry/src/main/ets/pages/Index.ets` 点击右侧 **Previewer**（在预览器中打开右上角「设」→「离线演示数据模式」即可预览全部动态图表）。
 4. 真机运行：在 `File -> Project Structure -> Signing Configs` 勾选自动签名后点击 ▶ 运行。
+
+## 自动化测试与上架文档
+
+- **本地自动化测试与合规门禁**（零外部依赖，Node.js ≥ 22）：
+  ```bash
+  node scripts/run_all_tests.mjs
+  ```
+- **隐私政策文档与托管网页**：[docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) / [docs/privacy_policy.html](docs/privacy_policy.html)
+- **华为应用市场（AppGallery Connect）正式打包与上架指南**：[docs/RELEASE_AND_APPGALLERY_GUIDE.md](docs/RELEASE_AND_APPGALLERY_GUIDE.md)
+- **应用市场 512×512 商店图标素材**：`store_assets/app_icon_512.png`
+

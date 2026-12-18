@@ -150,6 +150,8 @@ struct Index {
   @State showSettingsSheet: boolean = false;
   @State showNmeaSheet: boolean = false;
   @State showMetricGuide: boolean = false;
+  @State privacyAccepted: boolean = false;
+  @State showPrivacyDialog: boolean = false;
 
   private readonly refreshOptions: number[] = [1, 2, 3, 5];
   private cellularCollector: CellularCollector = new CellularCollector();
@@ -196,23 +198,109 @@ struct Index {
     }
   }
 
-  aboutToAppear(): void {
-    this.locationCollector = new LocationGnssCollector((loc: LocationTabState) => {
-      if (!this.settings.isFrozen && !this.settings.demoMode) {
-        this.locationState = loc;
+  private loadPersistedPreferences(): void {
+    try {
+      PersistentStorage.persistProp<boolean>('pref_privacyAccepted', false);
+      PersistentStorage.persistProp<number>('pref_refreshIntervalSec', 2);
+      PersistentStorage.persistProp<boolean>('pref_darkMode', false);
+      PersistentStorage.persistProp<boolean>('pref_privacyMaskEnabled', false);
+      PersistentStorage.persistProp<boolean>('pref_keepScreenOn', false);
+      PersistentStorage.persistProp<boolean>('pref_demoMode', false);
+
+      const accepted: boolean = AppStorage.get<boolean>('pref_privacyAccepted') ?? false;
+      const refreshSec: number = AppStorage.get<number>('pref_refreshIntervalSec') ?? 2;
+      const darkMode: boolean = AppStorage.get<boolean>('pref_darkMode') ?? false;
+      const privacyMask: boolean = AppStorage.get<boolean>('pref_privacyMaskEnabled') ?? false;
+      const keepOn: boolean = AppStorage.get<boolean>('pref_keepScreenOn') ?? false;
+      const demoMode: boolean = AppStorage.get<boolean>('pref_demoMode') ?? false;
+
+      this.privacyAccepted = accepted;
+      this.showPrivacyDialog = !accepted;
+      this.settings = {
+        refreshIntervalSec: Math.max(1, Math.min(10, refreshSec)),
+        darkMode: darkMode,
+        privacyMaskEnabled: privacyMask,
+        isFrozen: false,
+        keepScreenOn: keepOn,
+        demoMode: demoMode
+      };
+      this.applyWindowTheme(darkMode);
+      if (keepOn) {
+        this.applyKeepScreenOn(true);
       }
-    });
+    } catch (_err) {
+      this.privacyAccepted = false;
+      this.showPrivacyDialog = true;
+    }
+  }
+
+  private acceptPrivacyPolicy(): void {
+    this.privacyAccepted = true;
+    this.showPrivacyDialog = false;
+    try {
+      AppStorage.setOrCreate<boolean>('pref_privacyAccepted', true);
+    } catch (_err) {
+      // Ignore outside UI runtime
+    }
+    this.startMonitoringAfterConsent();
+  }
+
+  private declinePrivacyAndExit(): void {
+    const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+    if (ctx !== null) {
+      ctx.terminateSelf().catch(() => {});
+    } else {
+      this.showToast('同意隐私声明后方可使用本应用');
+    }
+  }
+
+  private startMonitoringAfterConsent(): void {
+    if (!this.privacyAccepted) {
+      return;
+    }
+    if (this.locationCollector === null) {
+      this.locationCollector = new LocationGnssCollector((loc: LocationTabState) => {
+        if (!this.settings.isFrozen && !this.settings.demoMode) {
+          this.locationState = loc;
+        }
+      });
+    }
     this.checkLocationPermission();
     this.sampleAllOnce();
     this.restartPollingTimer();
   }
 
+  aboutToAppear(): void {
+    this.loadPersistedPreferences();
+    if (this.privacyAccepted) {
+      this.startMonitoringAfterConsent();
+    }
+  }
+
   onPageShow(): void {
+    this.applyWindowTheme(this.settings.darkMode);
+    if (!this.privacyAccepted) {
+      return;
+    }
     this.checkLocationPermission();
     if (this.hasLocationPermission && !this.settings.demoMode && this.locationCollector !== null) {
       this.locationCollector.start();
     }
     this.restartPollingTimer();
+  }
+
+  onBackPress(): boolean {
+    if (this.showPrivacyDialog) {
+      if (this.privacyAccepted) {
+        this.showPrivacyDialog = false;
+      }
+      return true;
+    }
+    if (this.showMetricGuide) {
+      this.showMetricGuide = false;
+      return true;
+    }
+    return false;
   }
 
   onPageHide(): void {
@@ -238,9 +326,12 @@ struct Index {
 
   private restartPollingTimer(): void {
     this.stopPollingTimer();
+    if (!this.privacyAccepted) {
+      return;
+    }
     const intervalMs: number = Math.max(1, Math.min(10, this.settings.refreshIntervalSec)) * 1000;
     this.pollTimerId = setInterval(() => {
-      if (!this.settings.isFrozen) {
+      if (!this.settings.isFrozen && this.privacyAccepted) {
         this.sampleAllOnce();
       }
     }, intervalMs);
@@ -268,6 +359,9 @@ struct Index {
   }
 
   private async requestLocationPermission(): Promise<void> {
+    if (!this.privacyAccepted) {
+      return;
+    }
     try {
       const ctx: common.UIAbilityContext | null = this.getAbilityContext();
       if (ctx === null) {
@@ -321,7 +415,7 @@ struct Index {
   }
 
   private async sampleAllOnce(): Promise<void> {
-    if (this.isSampling) {
+    if (!this.privacyAccepted || this.isSampling) {
       return;
     }
     this.isSampling = true;
@@ -393,6 +487,15 @@ struct Index {
       keepScreenOn: keepOn,
       demoMode: demo
     };
+    try {
+      AppStorage.setOrCreate<number>('pref_refreshIntervalSec', refreshSec);
+      AppStorage.setOrCreate<boolean>('pref_darkMode', darkMode);
+      AppStorage.setOrCreate<boolean>('pref_privacyMaskEnabled', privacy);
+      AppStorage.setOrCreate<boolean>('pref_keepScreenOn', keepOn);
+      AppStorage.setOrCreate<boolean>('pref_demoMode', demo);
+    } catch (_err) {
+      // Ignore outside UI runtime
+    }
   }
 
   private togglePrivacyMask(): void {
@@ -682,6 +785,33 @@ struct Index {
           .padding(12)
           .borderRadius(14)
           .backgroundColor(this.palette().primarySoft)
+
+        Row() {
+          Text('隐私声明与权限使用说明')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.palette().textPrimary)
+          Blank()
+          Text('查看 ›')
+            .fontSize(12.5)
+            .fontColor(this.palette().primary)
+        }
+        .width('100%')
+        .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+        .borderRadius(14)
+        .backgroundColor(this.palette().subtleTile)
+        .border({ width: 0.8, color: this.palette().border })
+        .onClick(() => {
+          this.showSettingsSheet = false;
+          this.showPrivacyDialog = true;
+        })
+
+        Text('清讯信号 · SignalClear v1.0.0 · 鸿蒙纯离线信号检测工具')
+          .fontSize(11)
+          .fontColor(this.palette().textMuted)
+          .textAlign(TextAlign.Center)
+          .width('100%')
+          .padding({ top: 2 })
       }
       .alignItems(HorizontalAlign.Start)
       .width('100%')
@@ -846,6 +976,126 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('86%')
+      .padding(18)
+      .borderRadius(22)
+      .backgroundColor(this.palette().card)
+      .border({ width: 1, color: this.palette().border })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  PrivacyPolicyOverlay() {
+    Stack({ alignContent: Alignment.Center }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor('rgba(0, 0, 0, 0.52)')
+        .onClick(() => {
+          if (this.privacyAccepted) {
+            this.showPrivacyDialog = false;
+          }
+        })
+
+      Column({ space: 12 }) {
+        Row({ space: 8 }) {
+          Column()
+            .width(4)
+            .height(18)
+            .borderRadius(4)
+            .backgroundColor(this.palette().primary)
+          Text('清讯信号 · 隐私声明与离线承诺')
+            .fontSize(16)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().textPrimary)
+        }
+        .alignItems(VerticalAlign.Center)
+
+        Scroll() {
+          Column({ space: 8 }) {
+            Text('欢迎使用「清讯信号」。我们高度重视您的个人隐私与设备数据安全，在使用前请您仔细阅读以下说明：')
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor(this.palette().textSecondary)
+
+            Text('1. 纯离线运行承诺\n本应用未申请 ohos.permission.INTERNET 网络权限，不含任何第三方统计、广告或联网 SDK。所有信号、定位与硬件参数仅在您设备本地实时读取与展示，绝不上传至任何服务器。')
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor(this.palette().textPrimary)
+              .width('100%')
+              .padding(10)
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+
+            Text('2. 系统权限使用说明\n• 移动网络与 WiFi 信息（GET_NETWORK_INFO / GET_WIFI_INFO）：用于读取双卡制式、信号强度 dBm 及已连接 WiFi 的频率、速率与局域网信息。\n• 位置权限（APPROXIMATELY_LOCATION / LOCATION，按需可选）：仅在您主动授权后用于离线读取 GNSS 卫星星空图、NMEA 报文及周边 WiFi 信道分布。拒绝位置权限仍可正常查看蜂窝与设备硬件信息或体验离线演示模式。')
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor(this.palette().textPrimary)
+              .width('100%')
+              .padding(10)
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+
+            Text('3. 本地导出与脱敏保护\n仅当您主动点击「导出 TXT」或「复制」时，报告文本才会写入您选择的本地文件或系统剪贴板；开启顶部「隐」隐私遮罩后可对经纬度、IP、路由 MAC 与小区号自动脱敏。')
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor(this.palette().textPrimary)
+              .width('100%')
+              .padding(10)
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+        }
+        .scrollBar(BarState.Off)
+        .constraintSize({ maxHeight: 320 })
+        .width('100%')
+
+        if (!this.privacyAccepted) {
+          Row({ space: 10 }) {
+            Button('暂不同意并退出')
+              .layoutWeight(1)
+              .height(40)
+              .fontSize(13)
+              .fontColor(this.palette().textSecondary)
+              .backgroundColor(this.palette().subtleTile)
+              .border({ width: 1, color: this.palette().border })
+              .borderRadius(12)
+              .onClick(() => {
+                this.declinePrivacyAndExit();
+              })
+
+            Button('同意并进入')
+              .layoutWeight(1)
+              .height(40)
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.palette().onPrimary)
+              .backgroundColor(this.palette().primary)
+              .borderRadius(12)
+              .onClick(() => {
+                this.acceptPrivacyPolicy();
+              })
+          }
+          .width('100%')
+        } else {
+          Button('我知道了')
+            .width('100%')
+            .height(40)
+            .fontSize(13.5)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.palette().onPrimary)
+            .backgroundColor(this.palette().primary)
+            .borderRadius(12)
+            .onClick(() => {
+              this.showPrivacyDialog = false;
+            })
+        }
+      }
+      .alignItems(HorizontalAlign.Start)
+      .width('88%')
       .padding(18)
       .borderRadius(22)
       .backgroundColor(this.palette().card)
@@ -1088,6 +1338,10 @@ struct Index {
 
       if (this.showMetricGuide) {
         this.MetricGuideOverlay()
+      }
+
+      if (this.showPrivacyDialog) {
+        this.PrivacyPolicyOverlay()
       }
     }
     .width('100%')
