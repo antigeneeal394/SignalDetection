@@ -3,10 +3,15 @@ import { fileIo, picker } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import {
   AppSettings,
+  BatteryInfoData,
+  ConnectedWifiInfo,
   DeviceTabState,
+  HardwareInfo,
   LocationTabState,
   NeighborCellInfo,
+  ServingCellInfo,
   SimSlotState,
+  SystemInfoData,
   WifiAccessPoint,
   WifiTabState
 } from '../model/SignalModels';
@@ -44,7 +49,7 @@ export class OfflineExporter {
       const slot: SimSlotState = simSlots[i];
       lines.push(`▶ 卡槽 ${slot.slotIndex + 1}: ${slot.carrierName} (MCC=${slot.mcc}, MNC=${slot.mnc})`);
       if (slot.hasSim) {
-        const cell = slot.servingCell;
+        const cell: ServingCellInfo = slot.servingCell;
         lines.push(`  数据网: ${cell.dataNetworkType} | 小区类型: ${cell.cellType} | 注册状态: ${slot.regStateLabel}`);
         lines.push(
           `  频段: ${cell.band} | 频点: ${cell.arfcn !== null ? cell.arfcn.toString() : '-'} | ` +
@@ -74,7 +79,7 @@ export class OfflineExporter {
     }
 
     lines.push('【二、WiFi 无线信号】');
-    const w = wifi.connected;
+    const w: ConnectedWifiInfo = wifi.connected;
     if (w.isConnected) {
       lines.push(`  已连接 SSID: ${SignalConverters.maskIfPrivate(w.ssid, privacy, 3)}`);
       lines.push(`  信号强度: ${w.rssi !== null ? `${w.rssi} dBm` : '-'} (${SignalConverters.qualityLabel(SignalConverters.gradeWifiRssi(w.rssi))})`);
@@ -113,9 +118,9 @@ export class OfflineExporter {
     lines.push('');
 
     lines.push('【四、设备与系统信息】');
-    const hw = device.hardware;
-    const bat = device.battery;
-    const sys = device.system;
+    const hw: HardwareInfo = device.hardware;
+    const bat: BatteryInfoData = device.battery;
+    const sys: SystemInfoData = device.system;
     lines.push(`  机型: ${hw.brand} ${hw.marketName} (${hw.model})`);
     lines.push(`  硬件: ${hw.hardwareModel} | ABI: ${hw.abiList}`);
     lines.push(`  屏幕: ${hw.screenSizeInches} | ${hw.screenResolution} | ${hw.screenDensityDpi} | ${hw.maxRefreshRateHz}`);
@@ -132,7 +137,7 @@ export class OfflineExporter {
       const sysBoard: pasteboard.SystemPasteboard = pasteboard.getSystemPasteboard();
       await sysBoard.setData(data);
       return { success: true, message: '已复制到系统剪贴板' };
-    } catch (err) {
+    } catch (_err) {
       return { success: false, message: '复制剪贴板失败' };
     }
   }
@@ -147,11 +152,11 @@ export class OfflineExporter {
     try {
       const fileName: string = OfflineExporter.buildFileName();
       const filePath: string = `${filesDir}/${fileName}`;
-      const f: fileIo.File = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+      const f: fileIo.File = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
       fileIo.writeSync(f.fd, text);
       fileIo.closeSync(f.fd);
       return { success: true, message: `已保存至应用目录: ${fileName}` };
-    } catch (err) {
+    } catch (_err) {
       return { success: false, message: '保存本地文件失败' };
     }
   }
@@ -167,11 +172,11 @@ export class OfflineExporter {
         return { success: false, message: '已取消保存' };
       }
       const targetUri: string = uris[0];
-      const f: fileIo.File = fileIo.openSync(targetUri, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+      const f: fileIo.File = fileIo.openSync(targetUri, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
       fileIo.writeSync(f.fd, text);
       fileIo.closeSync(f.fd);
       return { success: true, message: '离线检测报告 TXT 保存成功' };
-    } catch (err) {
+    } catch (_err) {
       const fallback: ExportResult = OfflineExporter.saveToSandbox(context.filesDir, text);
       if (fallback.success) {
         return fallback;

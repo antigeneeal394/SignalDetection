@@ -1,5 +1,6 @@
 import { DeviceTabState } from '../model/SignalModels';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
+import { FreshKvRow, FreshMetricTile, FreshSectionTitle } from './FreshComponents';
 
 @Component
 export struct DeviceView {
@@ -69,76 +70,13 @@ export struct DeviceView {
     return this.palette().excellentBg;
   }
 
-  @Builder
-  private SectionTitle(title: string) {
-    Row({ space: 8 }) {
-      Column()
-        .width(4)
-        .height(16)
-        .borderRadius(4)
-        .backgroundColor(this.palette().primary)
-
-      Text(title)
-        .fontSize(15)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.palette().textPrimary)
-    }
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  private KvRow(label: string, val: string, showDivider: boolean = true, highlightColor: string = '') {
-    Column() {
-      Row() {
-        Text(label)
-          .fontSize(13)
-          .fontColor(this.palette().textSecondary)
-          .margin({ right: 12 })
-        Blank()
-        Text(val)
-          .fontSize(13)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(highlightColor.length > 0 ? highlightColor : this.palette().textPrimary)
-          .textAlign(TextAlign.End)
-          .maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .constraintSize({ maxWidth: '64%' })
-      }
-      .width('100%')
-      .padding({ top: 9, bottom: 9 })
-
-      if (showDivider) {
-        Divider().strokeWidth(0.6).color(this.palette().divider)
-      }
-    }
-    .width('100%')
-  }
-
-  @Builder
-  private BatteryTile(label: string, val: string, warn: boolean = false) {
-    Column({ space: 4 }) {
-      Text(label).fontSize(11).fontColor(this.palette().textMuted)
-      Text(val)
-        .fontSize(13.5)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(warn ? this.palette().poor : this.palette().textPrimary)
-        .maxLines(1)
-    }
-    .alignItems(HorizontalAlign.Start)
-    .layoutWeight(1)
-    .padding({ left: 10, right: 10, top: 9, bottom: 9 })
-    .borderRadius(14)
-    .backgroundColor(this.palette().subtleTile)
-    .border({ width: 0.8, color: this.palette().divider })
-  }
-
   build() {
     Scroll() {
       Column({ space: 12 }) {
         // Hardware Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('硬件')
+            FreshSectionTitle({ title: '硬件', subtitle: '', darkMode: this.darkMode })
             Blank()
             Text(this.device.hardware.maxRefreshRateHz)
               .fontSize(11)
@@ -220,19 +158,19 @@ export struct DeviceView {
           .padding({ top: 2, bottom: 4 })
 
           Column() {
-            this.KvRow('品牌', this.device.hardware.brand)
-            this.KvRow('制造商', this.device.hardware.manufacture)
-            this.KvRow('型号', this.device.hardware.model)
-            this.KvRow('产品系列', this.device.hardware.productSeries)
-            this.KvRow('硬件型号', this.device.hardware.hardwareModel)
-            this.KvRow('支持的 ABI', this.device.hardware.abiList)
-            this.KvRow('显示版本', this.device.hardware.displayVersion)
-            this.KvRow('软件型号', this.device.hardware.softwareModel)
-            this.KvRow('设备形态', this.device.hardware.deviceType)
-            this.KvRow('屏幕尺寸', this.device.hardware.screenSizeInches)
-            this.KvRow('屏幕分辨率', this.device.hardware.screenResolution)
-            this.KvRow('屏幕像素密度', this.device.hardware.screenDensityDpi)
-            this.KvRow('屏幕刷新率', this.device.hardware.maxRefreshRateHz, false)
+            FreshKvRow({ label: '品牌', val: this.device.hardware.brand, darkMode: this.darkMode })
+            FreshKvRow({ label: '制造商', val: this.device.hardware.manufacture, darkMode: this.darkMode })
+            FreshKvRow({ label: '型号', val: this.device.hardware.model, darkMode: this.darkMode })
+            FreshKvRow({ label: '产品系列', val: this.device.hardware.productSeries, darkMode: this.darkMode })
+            FreshKvRow({ label: '硬件型号', val: this.device.hardware.hardwareModel, darkMode: this.darkMode })
+            FreshKvRow({ label: '支持的 ABI', val: this.device.hardware.abiList, darkMode: this.darkMode })
+            FreshKvRow({ label: '显示版本', val: this.device.hardware.displayVersion, darkMode: this.darkMode })
+            FreshKvRow({ label: '软件型号', val: this.device.hardware.softwareModel, darkMode: this.darkMode })
+            FreshKvRow({ label: '设备形态', val: this.device.hardware.deviceType, darkMode: this.darkMode })
+            FreshKvRow({ label: '屏幕尺寸', val: this.device.hardware.screenSizeInches, darkMode: this.darkMode })
+            FreshKvRow({ label: '屏幕分辨率', val: this.device.hardware.screenResolution, darkMode: this.darkMode })
+            FreshKvRow({ label: '屏幕像素密度', val: this.device.hardware.screenDensityDpi, darkMode: this.darkMode })
+            FreshKvRow({ label: '屏幕刷新率', val: this.device.hardware.maxRefreshRateHz, showDivider: false, darkMode: this.darkMode })
           }
           .width('100%')
         }
@@ -245,7 +183,7 @@ export struct DeviceView {
         // Battery Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('电池')
+            FreshSectionTitle({ title: '电池', subtitle: '', darkMode: this.darkMode })
             Blank()
             Text(`${this.device.battery.levelPercent.toFixed(0)}% · ${this.device.battery.status}`)
               .fontSize(11.5)
@@ -258,18 +196,40 @@ export struct DeviceView {
           .width('100%')
 
           Row({ space: 8 }) {
-            this.BatteryTile('电压', `${this.device.battery.voltageVolts.toFixed(2)} V`)
-            this.BatteryTile('温度', `${this.device.battery.temperatureCelsius.toFixed(1)} °C`, this.device.battery.temperatureCelsius >= 42)
-            this.BatteryTile('实时电流', this.device.battery.nowCurrentMa)
+            FreshMetricTile({
+              label: '电压',
+              value: `${this.device.battery.voltageVolts.toFixed(2)} V`,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '温度',
+              value: `${this.device.battery.temperatureCelsius.toFixed(1)} °C`,
+              warn: this.device.battery.temperatureCelsius >= 42,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '实时电流',
+              value: this.device.battery.nowCurrentMa,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
           Column() {
-            this.KvRow('状态', this.device.battery.status)
-            this.KvRow('类型', this.device.battery.technology)
-            this.KvRow('健康', this.device.battery.health, true, this.device.battery.health === '良好' ? this.palette().excellent : this.palette().fair)
-            this.KvRow('电源', this.device.battery.powerSource)
-            this.KvRow('电量百分比', `${this.device.battery.levelPercent.toFixed(1)} %`, false)
+            FreshKvRow({ label: '状态', val: this.device.battery.status, darkMode: this.darkMode })
+            FreshKvRow({ label: '类型', val: this.device.battery.technology, darkMode: this.darkMode })
+            FreshKvRow({
+              label: '健康',
+              val: this.device.battery.health,
+              showDivider: true,
+              highlightColor: this.device.battery.health === '良好' ? this.palette().excellent : this.palette().fair,
+              darkMode: this.darkMode
+            })
+            FreshKvRow({ label: '电源', val: this.device.battery.powerSource, darkMode: this.darkMode })
+            FreshKvRow({ label: '电量百分比', val: `${this.device.battery.levelPercent.toFixed(1)} %`, showDivider: false, darkMode: this.darkMode })
           }
           .width('100%')
         }
@@ -282,7 +242,7 @@ export struct DeviceView {
         // System Card
         Column({ space: 8 }) {
           Row() {
-            this.SectionTitle('系统')
+            FreshSectionTitle({ title: '系统', subtitle: '', darkMode: this.darkMode })
             Blank()
             Text(`${this.device.system.distributionOSName} ${this.device.system.distributionOSVersion}`)
               .fontSize(11)
@@ -295,15 +255,15 @@ export struct DeviceView {
           .width('100%')
 
           Column() {
-            this.KvRow('发行系统', this.device.system.distributionOSName)
-            this.KvRow('发行版本', this.device.system.distributionOSVersion)
-            this.KvRow('SDK API 版本', `${this.device.system.sdkApiVersion}`)
-            this.KvRow('首个 API 版本', `${this.device.system.firstApiVersion}`)
-            this.KvRow('完整系统名', this.device.system.osFullName)
-            this.KvRow('发布类型', this.device.system.osReleaseType)
-            this.KvRow('安全补丁', this.device.system.securityPatchTag)
-            this.KvRow('Bootloader', this.device.system.bootloaderVersion)
-            this.KvRow('构建类型', this.device.system.buildType, false)
+            FreshKvRow({ label: '发行系统', val: this.device.system.distributionOSName, darkMode: this.darkMode })
+            FreshKvRow({ label: '发行版本', val: this.device.system.distributionOSVersion, darkMode: this.darkMode })
+            FreshKvRow({ label: 'SDK API 版本', val: `${this.device.system.sdkApiVersion}`, darkMode: this.darkMode })
+            FreshKvRow({ label: '首个 API 版本', val: `${this.device.system.firstApiVersion}`, darkMode: this.darkMode })
+            FreshKvRow({ label: '完整系统名', val: this.device.system.osFullName, darkMode: this.darkMode })
+            FreshKvRow({ label: '发布类型', val: this.device.system.osReleaseType, darkMode: this.darkMode })
+            FreshKvRow({ label: '安全补丁', val: this.device.system.securityPatchTag, darkMode: this.darkMode })
+            FreshKvRow({ label: 'Bootloader', val: this.device.system.bootloaderVersion, darkMode: this.darkMode })
+            FreshKvRow({ label: '构建类型', val: this.device.system.buildType, showDivider: false, darkMode: this.darkMode })
           }
           .width('100%')
         }

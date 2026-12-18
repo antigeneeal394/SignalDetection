@@ -29,6 +29,107 @@ import { WifiView } from '../components/WifiView';
 import { LocationView } from '../components/LocationView';
 import { DeviceView } from '../components/DeviceView';
 
+@Component
+struct TopActionPill {
+  @Prop label: string = '';
+  @Prop active: boolean = false;
+  @Prop activeColor: string = '#0D9488';
+  @Prop darkMode: boolean = false;
+  onTap: () => void = () => {};
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  build() {
+    Column() {
+      Text(this.label)
+        .fontSize(12)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.active ? this.activeColor : this.palette().textSecondary)
+    }
+    .width(34)
+    .height(34)
+    .borderRadius(17)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.active ? this.palette().primarySoft : this.palette().subtleTile)
+    .border({ width: 0.8, color: this.active ? this.activeColor : this.palette().border })
+    .onClick(() => {
+      this.onTap();
+    })
+  }
+}
+
+@Component
+struct BottomTabButton {
+  @Prop label: string = '';
+  @Prop symbol: string = '';
+  @Prop active: boolean = false;
+  @Prop darkMode: boolean = false;
+  onTap: () => void = () => {};
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  build() {
+    Column({ space: 2 }) {
+      Text(this.symbol)
+        .fontSize(15)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.active ? this.palette().primary : this.palette().textMuted)
+      Text(this.label)
+        .fontSize(11)
+        .fontWeight(this.active ? FontWeight.Bold : FontWeight.Medium)
+        .fontColor(this.active ? this.palette().primary : this.palette().textMuted)
+    }
+    .width('100%')
+    .padding({ top: 7, bottom: 7 })
+    .borderRadius(16)
+    .backgroundColor(this.active ? this.palette().primarySoft : Color.Transparent)
+    .onClick(() => {
+      this.onTap();
+    })
+  }
+}
+
+@Component
+struct SettingToggleRow {
+  @Prop title: string = '';
+  @Prop subtitle: string = '';
+  @Prop checked: boolean = false;
+  @Prop darkMode: boolean = false;
+  onToggleChange: (val: boolean) => void = () => {};
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  build() {
+    Row({ space: 12 }) {
+      Column({ space: 2 }) {
+        Text(this.title)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.palette().textPrimary)
+        Text(this.subtitle)
+          .fontSize(11.5)
+          .fontColor(this.palette().textMuted)
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Toggle({ type: ToggleType.Switch, isOn: this.checked })
+        .selectedColor(this.palette().primary)
+        .onChange((isOn: boolean) => {
+          this.onToggleChange(isOn);
+        })
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+  }
+}
+
 @Entry
 @Component
 struct Index {
@@ -50,6 +151,7 @@ struct Index {
   @State showNmeaSheet: boolean = false;
   @State showMetricGuide: boolean = false;
 
+  private readonly refreshOptions: number[] = [1, 2, 3, 5];
   private cellularCollector: CellularCollector = new CellularCollector();
   private wifiCollector: WifiCollector = new WifiCollector();
   private deviceCollector: DeviceInfoCollector = new DeviceInfoCollector();
@@ -62,17 +164,25 @@ struct Index {
     return FreshTheme.palette(this.settings.darkMode);
   }
 
+  private getAbilityContext(): common.UIAbilityContext | null {
+    try {
+      const hostCtx = this.getUIContext().getHostContext();
+      if (hostCtx !== undefined) {
+        return hostCtx as common.UIAbilityContext;
+      }
+    } catch (_err) {
+      return null;
+    }
+    return null;
+  }
+
   private getFilesDir(): string {
     const stored: string | undefined = AppStorage.get<string>('appFilesDir');
     if (stored !== undefined && stored.length > 0) {
       return stored;
     }
-    try {
-      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-      return ctx.filesDir;
-    } catch (_err) {
-      return '';
-    }
+    const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+    return ctx !== null ? ctx.filesDir : '';
   }
 
   private showToast(msg: string): void {
@@ -159,7 +269,12 @@ struct Index {
 
   private async requestLocationPermission(): Promise<void> {
     try {
-      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+      if (ctx === null) {
+        this.showToast('当前环境不支持弹窗授权，已为您切换离线演示模式');
+        this.updateDemoMode(true);
+        return;
+      }
       const atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
       const perms: Array<Permissions> = [
         'ohos.permission.APPROXIMATELY_LOCATION',
@@ -376,7 +491,12 @@ struct Index {
       this.settings
     );
     try {
-      const ctx: common.UIAbilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+      if (ctx === null) {
+        const copied: ExportResult = await OfflineExporter.copyToPasteboard(report);
+        this.showToast(copied.success ? '已复制完整离线报告到剪贴板' : '导出失败');
+        return;
+      }
       const res: ExportResult = await OfflineExporter.saveWithPicker(ctx, report);
       this.showToast(res.message);
     } catch (_err) {
@@ -443,72 +563,7 @@ struct Index {
   }
 
   @Builder
-  private TopActionPill(label: string, active: boolean, activeColor: string, onTap: () => void) {
-    Column() {
-      Text(label)
-        .fontSize(12)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(active ? activeColor : this.palette().textSecondary)
-    }
-    .width(34)
-    .height(34)
-    .borderRadius(17)
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(active ? this.palette().primarySoft : this.palette().subtleTile)
-    .border({ width: 0.8, color: active ? activeColor : this.palette().border })
-    .onClick(() => {
-      onTap();
-    })
-  }
-
-  @Builder
-  private BottomTabButton(tab: AppTab, label: string, symbol: string) {
-    Column({ space: 2 }) {
-      Text(symbol)
-        .fontSize(15)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.activeTab === tab ? this.palette().primary : this.palette().textMuted)
-      Text(label)
-        .fontSize(11)
-        .fontWeight(this.activeTab === tab ? FontWeight.Bold : FontWeight.Medium)
-        .fontColor(this.activeTab === tab ? this.palette().primary : this.palette().textMuted)
-    }
-    .layoutWeight(1)
-    .padding({ top: 7, bottom: 7 })
-    .borderRadius(16)
-    .backgroundColor(this.activeTab === tab ? this.palette().primarySoft : Color.Transparent)
-    .onClick(() => {
-      this.activeTab = tab;
-    })
-  }
-
-  @Builder
-  private SettingToggleRow(title: string, subtitle: string, checked: boolean, onChange: (val: boolean) => void) {
-    Row({ space: 12 }) {
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.palette().textPrimary)
-        Text(subtitle)
-          .fontSize(11.5)
-          .fontColor(this.palette().textMuted)
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-
-      Toggle({ type: ToggleType.Switch, isOn: checked })
-        .selectedColor(this.palette().primary)
-        .onChange((isOn: boolean) => {
-          onChange(isOn);
-        })
-    }
-    .width('100%')
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  private SettingsSheetBuilder() {
+  SettingsSheetBuilder() {
     Scroll() {
       Column({ space: 14 }) {
         Text('设置与离线导出')
@@ -524,7 +579,7 @@ struct Index {
             .fontColor(this.palette().textPrimary)
 
           Row({ space: 8 }) {
-            ForEach([1, 2, 3, 5], (sec: number) => {
+            ForEach(this.refreshOptions, (sec: number) => {
               Text(`${sec}秒`)
                 .fontSize(12)
                 .fontWeight(this.settings.refreshIntervalSec === sec ? FontWeight.Bold : FontWeight.Medium)
@@ -544,19 +599,43 @@ struct Index {
 
         Divider().strokeWidth(0.7).color(this.palette().divider)
 
-        this.SettingToggleRow('深色护眼模式', '在浅色清新薄荷与深青夜间界面间切换', this.settings.darkMode, (v: boolean) => {
-          this.toggleDarkMode(v);
-        })
-        this.SettingToggleRow('隐私遮罩（截图脱敏）', '自动隐藏经纬度、IP、路由 MAC 与小区编号', this.settings.privacyMaskEnabled, (v: boolean) => {
-          if (v !== this.settings.privacyMaskEnabled) {
-            this.togglePrivacyMask();
+        SettingToggleRow({
+          title: '深色护眼模式',
+          subtitle: '在浅色清新薄荷与深青夜间界面间切换',
+          checked: this.settings.darkMode,
+          darkMode: this.settings.darkMode,
+          onToggleChange: (v: boolean) => {
+            this.toggleDarkMode(v);
           }
         })
-        this.SettingToggleRow('保持屏幕常亮', '路测或长时间观察信号曲线时不息屏', this.settings.keepScreenOn, (v: boolean) => {
-          this.updateKeepScreenOn(v);
+        SettingToggleRow({
+          title: '隐私遮罩（截图脱敏）',
+          subtitle: '自动隐藏经纬度、IP、路由 MAC 与小区编号',
+          checked: this.settings.privacyMaskEnabled,
+          darkMode: this.settings.darkMode,
+          onToggleChange: (v: boolean) => {
+            if (v !== this.settings.privacyMaskEnabled) {
+              this.togglePrivacyMask();
+            }
+          }
         })
-        this.SettingToggleRow('离线演示数据模式', '使用内置模拟基站/WiFi/卫星数据预览全部图表', this.settings.demoMode, (v: boolean) => {
-          this.updateDemoMode(v);
+        SettingToggleRow({
+          title: '保持屏幕常亮',
+          subtitle: '路测或长时间观察信号曲线时不息屏',
+          checked: this.settings.keepScreenOn,
+          darkMode: this.settings.darkMode,
+          onToggleChange: (v: boolean) => {
+            this.updateKeepScreenOn(v);
+          }
+        })
+        SettingToggleRow({
+          title: '离线演示数据模式',
+          subtitle: '使用内置模拟基站/WiFi/卫星数据预览全部图表',
+          checked: this.settings.demoMode,
+          darkMode: this.settings.darkMode,
+          onToggleChange: (v: boolean) => {
+            this.updateDemoMode(v);
+          }
         })
 
         Divider().strokeWidth(0.7).color(this.palette().divider)
@@ -613,7 +692,7 @@ struct Index {
   }
 
   @Builder
-  private NmeaSheetBuilder() {
+  NmeaSheetBuilder() {
     Column({ space: 12 }) {
       Row() {
         Column({ space: 2 }) {
@@ -689,7 +768,7 @@ struct Index {
   }
 
   @Builder
-  private MetricGuideOverlay() {
+  MetricGuideOverlay() {
     Stack({ alignContent: Alignment.Center }) {
       Column()
         .width('100%')
@@ -808,17 +887,41 @@ struct Index {
             Blank()
 
             Row({ space: 6 }) {
-              this.TopActionPill('隐', this.settings.privacyMaskEnabled, this.palette().primary, () => {
-                this.togglePrivacyMask();
+              TopActionPill({
+                label: '隐',
+                active: this.settings.privacyMaskEnabled,
+                activeColor: this.palette().primary,
+                darkMode: this.settings.darkMode,
+                onTap: () => {
+                  this.togglePrivacyMask();
+                }
               })
-              this.TopActionPill('锁', this.settings.isFrozen, this.palette().fair, () => {
-                this.toggleFreeze();
+              TopActionPill({
+                label: '锁',
+                active: this.settings.isFrozen,
+                activeColor: this.palette().fair,
+                darkMode: this.settings.darkMode,
+                onTap: () => {
+                  this.toggleFreeze();
+                }
               })
-              this.TopActionPill(this.settings.darkMode ? '日' : '夜', this.settings.darkMode, this.palette().primary, () => {
-                this.toggleDarkMode();
+              TopActionPill({
+                label: this.settings.darkMode ? '日' : '夜',
+                active: this.settings.darkMode,
+                activeColor: this.palette().primary,
+                darkMode: this.settings.darkMode,
+                onTap: () => {
+                  this.toggleDarkMode();
+                }
               })
-              this.TopActionPill('设', false, this.palette().primary, () => {
-                this.showSettingsSheet = true;
+              TopActionPill({
+                label: '设',
+                active: false,
+                activeColor: this.palette().primary,
+                darkMode: this.settings.darkMode,
+                onTap: () => {
+                  this.showSettingsSheet = true;
+                }
               })
             }
           }
@@ -830,7 +933,7 @@ struct Index {
         .width('100%')
         .backgroundColor(this.palette().card)
         .bindSheet($$this.showSettingsSheet, this.SettingsSheetBuilder(), {
-          detents: [SheetSize.LARGE],
+          height: SheetSize.LARGE,
           dragBar: true,
           backgroundColor: this.palette().card
         })
@@ -931,10 +1034,42 @@ struct Index {
         Column() {
           Divider().strokeWidth(0.7).color(this.palette().divider)
           Row({ space: 6 }) {
-            this.BottomTabButton(AppTab.CELLULAR, '蜂窝', '📶')
-            this.BottomTabButton(AppTab.WIFI, 'WiFi', '📡')
-            this.BottomTabButton(AppTab.LOCATION, '位置', '🧭')
-            this.BottomTabButton(AppTab.DEVICE, '设备', '📱')
+            BottomTabButton({
+              label: '蜂窝',
+              symbol: '📶',
+              active: this.activeTab === AppTab.CELLULAR,
+              darkMode: this.settings.darkMode,
+              onTap: () => {
+                this.activeTab = AppTab.CELLULAR;
+              }
+            }).layoutWeight(1)
+            BottomTabButton({
+              label: 'WiFi',
+              symbol: '📡',
+              active: this.activeTab === AppTab.WIFI,
+              darkMode: this.settings.darkMode,
+              onTap: () => {
+                this.activeTab = AppTab.WIFI;
+              }
+            }).layoutWeight(1)
+            BottomTabButton({
+              label: '位置',
+              symbol: '🧭',
+              active: this.activeTab === AppTab.LOCATION,
+              darkMode: this.settings.darkMode,
+              onTap: () => {
+                this.activeTab = AppTab.LOCATION;
+              }
+            }).layoutWeight(1)
+            BottomTabButton({
+              label: '设备',
+              symbol: '📱',
+              active: this.activeTab === AppTab.DEVICE,
+              darkMode: this.settings.darkMode,
+              onTap: () => {
+                this.activeTab = AppTab.DEVICE;
+              }
+            }).layoutWeight(1)
           }
           .width('100%')
           .padding({ left: 10, right: 10, top: 6, bottom: 8 })

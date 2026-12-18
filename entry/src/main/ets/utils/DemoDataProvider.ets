@@ -46,14 +46,30 @@ export class DemoDataProvider {
     const slot2Sinr: number = Number(Math.max(-4, Math.min(20, 6.2 + wave2 * 0.8)).toFixed(1));
 
     const prev1: SignalSample[] = prevSlots.length > 0 ? prevSlots[0].history : [];
-    const hist1: SignalSample[] = prev1.length === 0
-      ? DemoDataProvider.seedCellularHistory(now, -92, -10, 11.2)
-      : prev1.concat([{ timestampMs: now, rsrp: slot1Rsrp, rsrq: slot1Rsrq, sinr: slot1Sinr }]).slice(-32);
+    let hist1: SignalSample[] = [];
+    if (prev1.length === 0) {
+      hist1 = DemoDataProvider.seedCellularHistory(now, -92, -10, 11.2);
+    } else {
+      hist1 = prev1.slice();
+      const s1: SignalSample = { timestampMs: now, rsrp: slot1Rsrp, rsrq: slot1Rsrq, sinr: slot1Sinr };
+      hist1.push(s1);
+      if (hist1.length > 32) {
+        hist1 = hist1.slice(hist1.length - 32);
+      }
+    }
 
     const prev2: SignalSample[] = prevSlots.length > 1 ? prevSlots[1].history : [];
-    const hist2: SignalSample[] = prev2.length === 0
-      ? DemoDataProvider.seedCellularHistory(now, -99, -12, 6.0)
-      : prev2.concat([{ timestampMs: now, rsrp: slot2Rsrp, rsrq: slot2Rsrq, sinr: slot2Sinr }]).slice(-32);
+    let hist2: SignalSample[] = [];
+    if (prev2.length === 0) {
+      hist2 = DemoDataProvider.seedCellularHistory(now, -99, -12, 6.0);
+    } else {
+      hist2 = prev2.slice();
+      const s2: SignalSample = { timestampMs: now, rsrp: slot2Rsrp, rsrq: slot2Rsrq, sinr: slot2Sinr };
+      hist2.push(s2);
+      if (hist2.length > 32) {
+        hist2 = hist2.slice(hist2.length - 32);
+      }
+    }
 
     const neighbors1: NeighborCellInfo[] = [
       { cellType: 'NR', band: 'N41', arfcn: 504990, pci: 142, rssi: null, rsrp: slot1Rsrp - 5, rsrq: slot1Rsrq - 1 },
@@ -153,7 +169,12 @@ export class DemoDataProvider {
         });
       }
     } else {
-      hist = prev.history.concat([{ timestampMs: now, rssi: rssi }]).slice(-32);
+      hist = prev.history.slice();
+      const sample: WifiRssiSample = { timestampMs: now, rssi: rssi };
+      hist.push(sample);
+      if (hist.length > 32) {
+        hist = hist.slice(hist.length - 32);
+      }
     }
 
     const aps: WifiAccessPoint[] = [

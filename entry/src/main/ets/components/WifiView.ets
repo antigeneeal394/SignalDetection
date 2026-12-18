@@ -9,6 +9,72 @@ import { SignalConverters } from '../utils/SignalConverters';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { SignalTrendCanvas } from './SignalTrendCanvas';
 import { WifiChannelCanvas } from './WifiChannelCanvas';
+import { FreshPillChip, FreshSectionTitle } from './FreshComponents';
+
+@Component
+struct WifiMiniParamPill {
+  @Prop label: string = '';
+  @Prop val: string = '-';
+  @Prop darkMode: boolean = false;
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  build() {
+    Row({ space: 4 }) {
+      Text(this.label).fontSize(11).fontColor(this.palette().textMuted)
+      Text(this.val)
+        .fontSize(11)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.palette().textPrimary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1)
+    }
+    .width('100%')
+    .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+    .borderRadius(10)
+    .backgroundColor(this.palette().subtleTile)
+  }
+}
+
+@Component
+struct WifiStandardBadge {
+  @Prop std: number = 0;
+  @Prop darkMode: boolean = false;
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  private badgeBg(): string {
+    if (this.std >= 6) return this.palette().primarySoft;
+    if (this.std === 5) return this.palette().secondarySoft;
+    return this.palette().fairBg;
+  }
+
+  private badgeFg(): string {
+    if (this.std >= 6) return this.palette().primary;
+    if (this.std === 5) return this.palette().secondary;
+    return this.palette().fair;
+  }
+
+  build() {
+    Column() {
+      Text(this.std > 0 ? `${this.std}` : '-')
+        .fontSize(10)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.badgeFg())
+    }
+    .width(22)
+    .height(22)
+    .borderRadius(11)
+    .justifyContent(FlexAlign.Center)
+    .backgroundColor(this.badgeBg())
+    .border({ width: 0.8, color: this.badgeFg() })
+  }
+}
 
 @Component
 export struct WifiView {
@@ -92,93 +158,6 @@ export struct WifiView {
     return rec.join(' / ');
   }
 
-  private stdBadgeBg(std: number): string {
-    if (std >= 6) return this.palette().primarySoft;
-    if (std === 5) return this.palette().secondarySoft;
-    return this.palette().fairBg;
-  }
-
-  private stdBadgeFg(std: number): string {
-    if (std >= 6) return this.palette().primary;
-    if (std === 5) return this.palette().secondary;
-    return this.palette().fair;
-  }
-
-  @Builder
-  private SectionTitle(title: string, subtitle: string = '') {
-    Row({ space: 8 }) {
-      Column()
-        .width(4)
-        .height(16)
-        .borderRadius(4)
-        .backgroundColor(this.palette().primary)
-
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.palette().textPrimary)
-        if (subtitle.length > 0) {
-          Text(subtitle)
-            .fontSize(11)
-            .fontColor(this.palette().textMuted)
-            .maxLines(1)
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-    }
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  private PillChip(text: string, selected: boolean, onTap: () => void) {
-    Text(text)
-      .fontSize(11)
-      .fontWeight(selected ? FontWeight.Bold : FontWeight.Medium)
-      .fontColor(selected ? this.palette().onPrimary : this.palette().textSecondary)
-      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-      .borderRadius(50)
-      .backgroundColor(selected ? this.palette().primary : this.palette().subtleTile)
-      .border({ width: 0.8, color: selected ? this.palette().primary : this.palette().border })
-      .onClick(() => {
-        onTap();
-      })
-  }
-
-  @Builder
-  private MiniParamPill(label: string, val: string, weightVal: number = 1) {
-    Row({ space: 4 }) {
-      Text(label).fontSize(11).fontColor(this.palette().textMuted)
-      Text(val)
-        .fontSize(11)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.palette().textPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
-    }
-    .layoutWeight(weightVal)
-    .padding({ left: 8, right: 8, top: 6, bottom: 6 })
-    .borderRadius(10)
-    .backgroundColor(this.palette().subtleTile)
-  }
-
-  @Builder
-  private StandardCircle(std: number) {
-    Column() {
-      Text(std > 0 ? `${std}` : '-')
-        .fontSize(10)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.stdBadgeFg(std))
-    }
-    .width(22)
-    .height(22)
-    .borderRadius(11)
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(this.stdBadgeBg(std))
-    .border({ width: 0.8, color: this.stdBadgeFg(std) })
-  }
-
   build() {
     Scroll() {
       Column({ space: 12 }) {
@@ -208,10 +187,11 @@ export struct WifiView {
         // Connected WiFi Topology + 60s Trend Card
         Column({ space: 12 }) {
           Row() {
-            this.SectionTitle(
-              '已连接',
-              this.wifi.connected.isConnected ? this.wifi.connected.wifiStandardName : '当前无活跃 WiFi 链路'
-            )
+            FreshSectionTitle({
+              title: '已连接',
+              subtitle: this.wifi.connected.isConnected ? this.wifi.connected.wifiStandardName : '当前无活跃 WiFi 链路',
+              darkMode: this.darkMode
+            })
             Blank()
             if (this.wifi.connected.isConnected) {
               Text(
@@ -339,13 +319,21 @@ export struct WifiView {
 
             // Local DHCP info pills
             Row({ space: 6 }) {
-              this.MiniParamPill('DNS', SignalConverters.maskIfPrivate(this.wifi.connected.dnsServers, this.privacyMask), 1)
-              this.MiniParamPill('掩码', this.wifi.connected.subnetMask, 1)
-              this.MiniParamPill(
-                '频宽',
-                this.wifi.connected.bandwidthMhz !== null ? `${this.wifi.connected.bandwidthMhz}M` : '-',
-                0.68
-              )
+              WifiMiniParamPill({
+                label: 'DNS',
+                val: SignalConverters.maskIfPrivate(this.wifi.connected.dnsServers, this.privacyMask),
+                darkMode: this.darkMode
+              }).layoutWeight(1)
+              WifiMiniParamPill({
+                label: '掩码',
+                val: this.wifi.connected.subnetMask,
+                darkMode: this.darkMode
+              }).layoutWeight(1)
+              WifiMiniParamPill({
+                label: '频宽',
+                val: this.wifi.connected.bandwidthMhz !== null ? `${this.wifi.connected.bandwidthMhz}M` : '-',
+                darkMode: this.darkMode
+              }).layoutWeight(0.68)
             }
             .width('100%')
 
@@ -371,12 +359,17 @@ export struct WifiView {
         // Channel Spectrum Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('信道分析')
+            FreshSectionTitle({ title: '信道分析', subtitle: '', darkMode: this.darkMode })
             Blank()
             Row({ space: 5 }) {
               ForEach(this.bandOptions(), (b: WifiBandFilter) => {
-                this.PillChip(this.bandLabel(b), this.bandFilter === b, () => {
-                  this.onSelectBand(b);
+                FreshPillChip({
+                  text: this.bandLabel(b),
+                  selected: this.bandFilter === b,
+                  darkMode: this.darkMode,
+                  onTap: () => {
+                    this.onSelectBand(b);
+                  }
                 })
               }, (b: WifiBandFilter) => `band_${b}`)
             }
@@ -409,7 +402,11 @@ export struct WifiView {
         // Hotspot List Card (MAC / AP mode toggle)
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('热点列表', `共扫描到 ${this.wifi.scanResults.length} 个热点`)
+            FreshSectionTitle({
+              title: '热点列表',
+              subtitle: `共扫描到 ${this.wifi.scanResults.length} 个热点`,
+              darkMode: this.darkMode
+            })
             Blank()
             Row({ space: 5 }) {
               Text('刷新')
@@ -423,11 +420,21 @@ export struct WifiView {
                   this.onRefreshScan();
                 })
 
-              this.PillChip('MAC', this.listMode === WifiListMode.MAC, () => {
-                this.onSelectListMode(WifiListMode.MAC);
+              FreshPillChip({
+                text: 'MAC',
+                selected: this.listMode === WifiListMode.MAC,
+                darkMode: this.darkMode,
+                onTap: () => {
+                  this.onSelectListMode(WifiListMode.MAC);
+                }
               })
-              this.PillChip('AP', this.listMode === WifiListMode.AP, () => {
-                this.onSelectListMode(WifiListMode.AP);
+              FreshPillChip({
+                text: 'AP',
+                selected: this.listMode === WifiListMode.AP,
+                darkMode: this.darkMode,
+                onTap: () => {
+                  this.onSelectListMode(WifiListMode.AP);
+                }
               })
             }
           }
@@ -446,7 +453,7 @@ export struct WifiView {
             ForEach(this.wifi.scanResults, (ap: WifiAccessPoint, idx: number) => {
               Column() {
                 Row({ space: 10 }) {
-                  this.StandardCircle(ap.wifiStandard)
+                  WifiStandardBadge({ std: ap.wifiStandard, darkMode: this.darkMode })
                   Column({ space: 2 }) {
                     Row({ space: 6 }) {
                       Text(ap.ssid.trim().length > 0 ? SignalConverters.maskIfPrivate(ap.ssid, this.privacyMask, 3) : '<隐藏网络>')
@@ -495,7 +502,7 @@ export struct WifiView {
             ForEach(this.groupedAps(), (grp: WifiApGroup, gIdx: number) => {
               Column({ space: 6 }) {
                 Row({ space: 10 }) {
-                  this.StandardCircle(grp.primaryAp.wifiStandard)
+                  WifiStandardBadge({ std: grp.primaryAp.wifiStandard, darkMode: this.darkMode })
                   Column({ space: 2 }) {
                     Row({ space: 6 }) {
                       Text(grp.displayName)

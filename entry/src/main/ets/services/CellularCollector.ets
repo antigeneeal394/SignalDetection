@@ -81,12 +81,14 @@ export class CellularCollector {
       case 1:
         return '不支持 NSA';
       case 2:
-        return '未连接';
+        return '未检测到 5G';
       case 3:
-        return 'NSA 连接中';
+        return 'NSA 探测中';
       case 4:
-        return '5G NSA';
+        return 'NSA 待机';
       case 5:
+        return '5G NSA';
+      case 6:
         return '5G SA';
       default:
         return '-';

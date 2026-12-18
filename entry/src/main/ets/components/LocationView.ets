@@ -6,6 +6,7 @@ import {
 import { SignalConverters } from '../utils/SignalConverters';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { SatelliteSkyPlotCanvas } from './SatelliteSkyPlotCanvas';
+import { FreshMetricTile, FreshSectionTitle } from './FreshComponents';
 
 interface ConstellationSummary {
   constellation: GnssConstellation;
@@ -101,51 +102,6 @@ export struct LocationView {
     return this.palette().textMuted;
   }
 
-  @Builder
-  private SectionTitle(title: string, subtitle: string = '') {
-    Row({ space: 8 }) {
-      Column()
-        .width(4)
-        .height(16)
-        .borderRadius(4)
-        .backgroundColor(this.palette().primary)
-
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.palette().textPrimary)
-        if (subtitle.length > 0) {
-          Text(subtitle)
-            .fontSize(11)
-            .fontColor(this.palette().textMuted)
-            .maxLines(1)
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-    }
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  private MetricTileBox(label: string, value: string, highlight: boolean = false) {
-    Column({ space: 4 }) {
-      Text(label).fontSize(11).fontColor(this.palette().textMuted)
-      Text(value)
-        .fontSize(13)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(highlight ? this.palette().primary : this.palette().textPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-    }
-    .alignItems(HorizontalAlign.Start)
-    .layoutWeight(1)
-    .padding({ left: 10, right: 10, top: 9, bottom: 9 })
-    .borderRadius(14)
-    .backgroundColor(this.palette().subtleTile)
-    .border({ width: 0.8, color: this.palette().divider })
-  }
-
   build() {
     Scroll() {
       Column({ space: 12 }) {
@@ -175,12 +131,13 @@ export struct LocationView {
         // Location Data Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle(
-              '定位数据',
-              this.location.fixTimestampMs !== null
+            FreshSectionTitle({
+              title: '定位数据',
+              subtitle: this.location.fixTimestampMs !== null
                 ? `最近更新 ${SignalConverters.formatTimeHms(this.location.fixTimestampMs)} · 离线卫星定位`
-                : '离线 GNSS 卫星直连（无需联网）'
-            )
+                : '离线 GNSS 卫星直连（无需联网）',
+              darkMode: this.darkMode
+            })
             Blank()
             Row({ space: 6 }) {
               Text(this.location.coordinateType)
@@ -218,26 +175,68 @@ export struct LocationView {
           }
 
           Row({ space: 8 }) {
-            this.MetricTileBox('经度', SignalConverters.maskCoordinate(this.location.longitude, this.privacyMask), true)
-            this.MetricTileBox('纬度', SignalConverters.maskCoordinate(this.location.latitude, this.privacyMask), true)
+            FreshMetricTile({
+              label: '经度',
+              value: SignalConverters.maskCoordinate(this.location.longitude, this.privacyMask),
+              highlight: true,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '纬度',
+              value: SignalConverters.maskCoordinate(this.location.latitude, this.privacyMask),
+              highlight: true,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
           Row({ space: 8 }) {
-            this.MetricTileBox('定位方式', this.location.provider)
-            this.MetricTileBox('精度', this.location.accuracyMeters !== null ? `${this.location.accuracyMeters.toFixed(1)} 米` : '-')
-            this.MetricTileBox('高度', this.location.altitudeMeters !== null ? `${this.location.altitudeMeters.toFixed(1)} 米` : '-')
+            FreshMetricTile({
+              label: '定位方式',
+              value: this.location.provider,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '精度',
+              value: this.location.accuracyMeters !== null ? `${this.location.accuracyMeters.toFixed(1)} 米` : '-',
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '高度',
+              value: this.location.altitudeMeters !== null ? `${this.location.altitudeMeters.toFixed(1)} 米` : '-',
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
           Row({ space: 8 }) {
-            this.MetricTileBox('方位', SignalConverters.bearingToCompass(this.location.bearingDeg))
-            this.MetricTileBox('速度', this.location.speedMps !== null ? `${(this.location.speedMps * 3.6).toFixed(1)} km/h` : '-')
+            FreshMetricTile({
+              label: '方位',
+              value: SignalConverters.bearingToCompass(this.location.bearingDeg),
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '速度',
+              value: this.location.speedMps !== null ? `${(this.location.speedMps * 3.6).toFixed(1)} km/h` : '-',
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
           Row() {
-            this.MetricTileBox('GNSS 硬件', this.location.gnssHardware)
+            FreshMetricTile({
+              label: 'GNSS 硬件',
+              value: this.location.gnssHardware,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
         }
@@ -264,7 +263,11 @@ export struct LocationView {
         // Satellite Sky Plot Card
         Column({ space: 12 }) {
           Row() {
-            this.SectionTitle('卫星星空图', '实心光圈为参与定位，空心为已捕获')
+            FreshSectionTitle({
+              title: '卫星星空图',
+              subtitle: '实心光圈为参与定位，空心为已捕获',
+              darkMode: this.darkMode
+            })
             Blank()
             Text(`${this.usedCount()} / ${this.location.satellites.length} 颗`)
               .fontSize(12)
@@ -311,7 +314,7 @@ export struct LocationView {
         // Satellite Detail List Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('卫星列表')
+            FreshSectionTitle({ title: '卫星列表', subtitle: '', darkMode: this.darkMode })
             Blank()
             Row({ space: 5 }) {
               Text('全部')

@@ -7,6 +7,49 @@ import {
 import { SignalConverters } from '../utils/SignalConverters';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { SignalTrendCanvas } from './SignalTrendCanvas';
+import { FreshMetricTile, FreshSectionTitle, FreshSignalBars } from './FreshComponents';
+
+@Component
+struct SignalSelectorTile {
+  @Prop label: string = '';
+  @Prop valText: string = '-';
+  @Prop unit: string = '';
+  @Prop selected: boolean = false;
+  @Prop quality: SignalQuality = SignalQuality.UNKNOWN;
+  @Prop darkMode: boolean = false;
+  onSelect: () => void = () => {};
+
+  private palette(): FreshPalette {
+    return FreshTheme.palette(this.darkMode);
+  }
+
+  build() {
+    Column({ space: 3 }) {
+      Text(this.label)
+        .fontSize(11)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.selected ? this.palette().primary : this.palette().textSecondary)
+      Text(this.valText)
+        .fontSize(18)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.valText === '-' ? this.palette().textMuted : FreshTheme.qualityFg(this.palette(), this.quality))
+      Text(this.unit)
+        .fontSize(10)
+        .fontColor(this.palette().textMuted)
+    }
+    .width('100%')
+    .padding({ top: 10, bottom: 10, left: 8, right: 8 })
+    .borderRadius(14)
+    .backgroundColor(this.selected ? this.palette().primarySoft : this.palette().subtleTile)
+    .border({
+      width: this.selected ? 1.5 : 0.8,
+      color: this.selected ? this.palette().primary : this.palette().border
+    })
+    .onClick(() => {
+      this.onSelect();
+    })
+  }
+}
 
 @Component
 export struct CellularView {
@@ -121,95 +164,6 @@ export struct CellularView {
     return this.palette().primary;
   }
 
-  @Builder
-  private SectionTitle(title: string, subtitle: string = '') {
-    Row({ space: 8 }) {
-      Column()
-        .width(4)
-        .height(16)
-        .borderRadius(4)
-        .backgroundColor(this.palette().primary)
-
-      Column({ space: 2 }) {
-        Text(title)
-          .fontSize(15)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.palette().textPrimary)
-        if (subtitle.length > 0) {
-          Text(subtitle)
-            .fontSize(11)
-            .fontColor(this.palette().textMuted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-    }
-    .alignItems(VerticalAlign.Center)
-  }
-
-  @Builder
-  private MetricTileBox(label: string, value: string, highlight: boolean = false) {
-    Column({ space: 4 }) {
-      Text(label)
-        .fontSize(11)
-        .fontColor(this.palette().textMuted)
-        .maxLines(1)
-      Text(value)
-        .fontSize(13)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(highlight ? this.palette().primary : this.palette().textPrimary)
-        .maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-    }
-    .alignItems(HorizontalAlign.Start)
-    .layoutWeight(1)
-    .padding({ left: 10, right: 10, top: 9, bottom: 9 })
-    .borderRadius(14)
-    .backgroundColor(this.palette().subtleTile)
-    .border({ width: 0.8, color: this.palette().divider })
-  }
-
-  @Builder
-  private SignalSelectorCard(metric: CellularMetricType, label: string, valText: string, unit: string, quality: SignalQuality) {
-    Column({ space: 3 }) {
-      Text(label)
-        .fontSize(11)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.selectedMetric === metric ? this.palette().primary : this.palette().textSecondary)
-      Text(valText)
-        .fontSize(18)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(valText === '-' ? this.palette().textMuted : FreshTheme.qualityFg(this.palette(), quality))
-      Text(unit)
-        .fontSize(10)
-        .fontColor(this.palette().textMuted)
-    }
-    .layoutWeight(1)
-    .padding({ top: 10, bottom: 10, left: 8, right: 8 })
-    .borderRadius(14)
-    .backgroundColor(this.selectedMetric === metric ? this.palette().primarySoft : this.palette().subtleTile)
-    .border({
-      width: this.selectedMetric === metric ? 1.5 : 0.8,
-      color: this.selectedMetric === metric ? this.palette().primary : this.palette().border
-    })
-    .onClick(() => {
-      this.onSelectMetric(metric);
-    })
-  }
-
-  @Builder
-  private SignalBars(bars: number, activeColor: string) {
-    Row({ space: 2.5 }) {
-      Column().width(4).height(6).borderRadius(2).backgroundColor(bars >= 1 ? activeColor : this.palette().border)
-      Column().width(4).height(10).borderRadius(2).backgroundColor(bars >= 2 ? activeColor : this.palette().border)
-      Column().width(4).height(14).borderRadius(2).backgroundColor(bars >= 3 ? activeColor : this.palette().border)
-      Column().width(4).height(18).borderRadius(2).backgroundColor(bars >= 4 ? activeColor : this.palette().border)
-    }
-    .alignItems(VerticalAlign.Bottom)
-    .height(18)
-  }
-
   build() {
     Scroll() {
       Column({ space: 12 }) {
@@ -292,7 +246,7 @@ export struct CellularView {
         // Operator Hero Card
         Column({ space: 14 }) {
           Row() {
-            this.SectionTitle('网络运营商')
+            FreshSectionTitle({ title: '网络运营商', subtitle: '', darkMode: this.darkMode })
             Blank()
             if (this.currentSlot().hasSim) {
               Row({ space: 5 }) {
@@ -358,10 +312,11 @@ export struct CellularView {
 
             if (this.currentSlot().hasSim) {
               Column({ space: 4 }) {
-                this.SignalBars(
-                  SignalConverters.rsrpToBars(this.currentSlot().servingCell.rsrp, this.currentSlot().servingCell.signalLevel),
-                  FreshTheme.qualityFg(this.palette(), SignalConverters.gradeRsrp(this.currentSlot().servingCell.rsrp))
-                )
+                FreshSignalBars({
+                  bars: SignalConverters.rsrpToBars(this.currentSlot().servingCell.rsrp, this.currentSlot().servingCell.signalLevel),
+                  activeColor: FreshTheme.qualityFg(this.palette(), SignalConverters.gradeRsrp(this.currentSlot().servingCell.rsrp)),
+                  darkMode: this.darkMode
+                })
                 Text(this.currentSlot().servingCell.rsrp !== null ? `${this.currentSlot().servingCell.rsrp} dBm` : '--')
                   .fontSize(12)
                   .fontWeight(FontWeight.Bold)
@@ -382,7 +337,7 @@ export struct CellularView {
         // Serving Cell Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('服务小区', this.coordSummary())
+            FreshSectionTitle({ title: '服务小区', subtitle: this.coordSummary(), darkMode: this.darkMode })
             Blank()
             if (this.currentSlot().servingCell.band !== '-') {
               Text(this.currentSlot().servingCell.band)
@@ -397,32 +352,65 @@ export struct CellularView {
           .width('100%')
 
           Row({ space: 8 }) {
-            this.MetricTileBox('数据网', this.currentSlot().servingCell.dataNetworkType, true)
-            this.MetricTileBox('小区类型', this.currentSlot().servingCell.cellType)
-            this.MetricTileBox('频段', this.currentSlot().servingCell.band)
+            FreshMetricTile({
+              label: '数据网',
+              value: this.currentSlot().servingCell.dataNetworkType,
+              highlight: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '小区类型',
+              value: this.currentSlot().servingCell.cellType,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '频段',
+              value: this.currentSlot().servingCell.band,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
           Row({ space: 8 }) {
-            this.MetricTileBox('频点 (ARFCN)', this.currentSlot().servingCell.arfcn !== null ? `${this.currentSlot().servingCell.arfcn}` : '-')
-            this.MetricTileBox('PCI', this.currentSlot().servingCell.pci !== null ? `${this.currentSlot().servingCell.pci}` : '-')
-            this.MetricTileBox('带宽', this.currentSlot().servingCell.bandwidthMhz)
+            FreshMetricTile({
+              label: '频点 (ARFCN)',
+              value: this.currentSlot().servingCell.arfcn !== null ? `${this.currentSlot().servingCell.arfcn}` : '-',
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: 'PCI',
+              value: this.currentSlot().servingCell.pci !== null ? `${this.currentSlot().servingCell.pci}` : '-',
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '带宽',
+              value: this.currentSlot().servingCell.bandwidthMhz,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
           Row({ space: 8 }) {
-            this.MetricTileBox(
-              'TAC / LAC',
-              SignalConverters.maskIfPrivate(this.currentSlot().servingCell.tac !== null ? `${this.currentSlot().servingCell.tac}` : '-', this.privacyMask)
-            )
-            this.MetricTileBox(
-              'CI / 小区ID',
-              SignalConverters.maskIfPrivate(this.currentSlot().servingCell.ci, this.privacyMask)
-            )
-            this.MetricTileBox(
-              '组网 / CA',
-              this.currentSlot().servingCell.isCaActive ? `${this.currentSlot().servingCell.nsaStatus} · CA` : this.currentSlot().servingCell.nsaStatus
-            )
+            FreshMetricTile({
+              label: 'TAC / LAC',
+              value: SignalConverters.maskIfPrivate(
+                this.currentSlot().servingCell.tac !== null ? `${this.currentSlot().servingCell.tac}` : '-',
+                this.privacyMask
+              ),
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: 'CI / 小区ID',
+              value: SignalConverters.maskIfPrivate(this.currentSlot().servingCell.ci, this.privacyMask),
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '组网 / CA',
+              value: this.currentSlot().servingCell.isCaActive
+                ? `${this.currentSlot().servingCell.nsaStatus} · CA`
+                : this.currentSlot().servingCell.nsaStatus,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
           }
           .width('100%')
 
@@ -446,7 +434,7 @@ export struct CellularView {
         // Signal Trend Chart Card
         Column({ space: 12 }) {
           Row() {
-            this.SectionTitle('信号强度', '点击下方指标卡片切换 60 秒实时曲线')
+            FreshSectionTitle({ title: '信号强度', subtitle: '点击下方指标卡片切换 60 秒实时曲线', darkMode: this.darkMode })
             Blank()
             Text('指标说明')
               .fontSize(11)
@@ -462,27 +450,41 @@ export struct CellularView {
           .width('100%')
 
           Row({ space: 8 }) {
-            this.SignalSelectorCard(
-              CellularMetricType.RSRP,
-              'RSRP',
-              this.currentSlot().servingCell.rsrp !== null ? `${this.currentSlot().servingCell.rsrp}` : '-',
-              'dBm',
-              SignalConverters.gradeRsrp(this.currentSlot().servingCell.rsrp)
-            )
-            this.SignalSelectorCard(
-              CellularMetricType.RSRQ,
-              'RSRQ',
-              this.currentSlot().servingCell.rsrq !== null ? `${this.currentSlot().servingCell.rsrq}` : '-',
-              'dB',
-              SignalConverters.gradeRsrq(this.currentSlot().servingCell.rsrq)
-            )
-            this.SignalSelectorCard(
-              CellularMetricType.SINR,
-              'SINR',
-              this.formatSinr(this.currentSlot().servingCell.sinr),
-              'dB',
-              SignalConverters.gradeSinr(this.currentSlot().servingCell.sinr)
-            )
+            SignalSelectorTile({
+              label: 'RSRP',
+              valText: this.currentSlot().servingCell.rsrp !== null ? `${this.currentSlot().servingCell.rsrp}` : '-',
+              unit: 'dBm',
+              selected: this.selectedMetric === CellularMetricType.RSRP,
+              quality: SignalConverters.gradeRsrp(this.currentSlot().servingCell.rsrp),
+              darkMode: this.darkMode,
+              onSelect: () => {
+                this.onSelectMetric(CellularMetricType.RSRP);
+              }
+            }).layoutWeight(1)
+
+            SignalSelectorTile({
+              label: 'RSRQ',
+              valText: this.currentSlot().servingCell.rsrq !== null ? `${this.currentSlot().servingCell.rsrq}` : '-',
+              unit: 'dB',
+              selected: this.selectedMetric === CellularMetricType.RSRQ,
+              quality: SignalConverters.gradeRsrq(this.currentSlot().servingCell.rsrq),
+              darkMode: this.darkMode,
+              onSelect: () => {
+                this.onSelectMetric(CellularMetricType.RSRQ);
+              }
+            }).layoutWeight(1)
+
+            SignalSelectorTile({
+              label: 'SINR',
+              valText: this.formatSinr(this.currentSlot().servingCell.sinr),
+              unit: 'dB',
+              selected: this.selectedMetric === CellularMetricType.SINR,
+              quality: SignalConverters.gradeSinr(this.currentSlot().servingCell.sinr),
+              darkMode: this.darkMode,
+              onSelect: () => {
+                this.onSelectMetric(CellularMetricType.SINR);
+              }
+            }).layoutWeight(1)
           }
           .width('100%')
 
@@ -505,7 +507,7 @@ export struct CellularView {
         // Neighbor Cells Card
         Column({ space: 10 }) {
           Row() {
-            this.SectionTitle('邻小区')
+            FreshSectionTitle({ title: '邻小区', subtitle: '', darkMode: this.darkMode })
             Blank()
             Text(`共 ${this.currentSlot().neighborCells.length} 个`)
               .fontSize(11)

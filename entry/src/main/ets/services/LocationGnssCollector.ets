@@ -32,9 +32,12 @@ export class LocationGnssCollector {
     if (trimmed.length === 0) {
       return;
     }
-    const nextLogs: NmeaEntry[] = this.currentState.nmeaLogs.concat([
-      { timestampMs: Date.now(), sentence: trimmed }
-    ]).slice(-120);
+    const nextEntry: NmeaEntry = { timestampMs: Date.now(), sentence: trimmed };
+    let nextLogs: NmeaEntry[] = this.currentState.nmeaLogs.slice();
+    nextLogs.push(nextEntry);
+    if (nextLogs.length > 120) {
+      nextLogs = nextLogs.slice(nextLogs.length - 120);
+    }
     this.currentState = this.copyStateWithLogs(nextLogs);
     this.onUpdate(this.currentState);
   };
@@ -69,7 +72,7 @@ export class LocationGnssCollector {
     try {
       const req: geoLocationManager.ContinuousLocationRequest = {
         interval: 2,
-        locationScenario: 0x401 // UserActivityScenario.NAVIGATION
+        locationScenario: geoLocationManager.UserActivityScenario.NAVIGATION
       };
       geoLocationManager.on('locationChange', req, this.locationCallback);
     } catch (_err) {
@@ -148,7 +151,7 @@ export class LocationGnssCollector {
       const elev: number = i < status.altitudes.length ? status.altitudes[i] : 0;
       const azim: number = i < status.azimuths.length ? status.azimuths[i] : 0;
       const freqHz: number = i < status.carrierFrequencies.length ? status.carrierFrequencies[i] : 0;
-      const freqMhz: number | null = freqHz > 0 ? freqHz / 1_000_000 : null;
+      const freqMhz: number | null = freqHz > 0 ? freqHz / 1000000 : null;
 
       let constellation: GnssConstellation = GnssConstellation.GPS;
       if (constellations !== undefined && i < constellations.length) {

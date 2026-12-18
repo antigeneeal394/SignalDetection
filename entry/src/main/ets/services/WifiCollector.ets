@@ -276,7 +276,7 @@ export class WifiCollector {
         bssid: linked.bssid && linked.bssid.length > 0 ? linked.bssid : '-',
         rssi: linked.rssi,
         linkSpeedMbps: linked.linkSpeed > 0 ? linked.linkSpeed : null,
-        txLinkSpeedMbps: linked.txLinkSpeed > 0 ? linked.txLinkSpeed : null,
+        txLinkSpeedMbps: linked.linkSpeed > 0 ? linked.linkSpeed : null,
         rxLinkSpeedMbps: linked.rxLinkSpeed > 0 ? linked.rxLinkSpeed : null,
         frequencyMhz: freq,
         channel: ch,

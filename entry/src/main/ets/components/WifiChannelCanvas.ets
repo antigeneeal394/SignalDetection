@@ -94,7 +94,10 @@ export struct WifiChannelCanvas {
       }
     }
 
-    const sorted: number[] = Array.from(chSet);
+    const sorted: number[] = [];
+    chSet.forEach((ch: number) => {
+      sorted.push(ch);
+    });
     sorted.sort((a: number, b: number) => a - b);
     return sorted;
   }

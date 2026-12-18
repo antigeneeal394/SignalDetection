@@ -1,4 +1,5 @@
 import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 
@@ -29,14 +30,14 @@ export default class EntryAbility extends UIAbility {
         statusBarContentColor: '#0F292A',
         navigationBarColor: '#FFFFFF',
         navigationBarContentColor: '#0F292A'
-      }).catch((err: Error) => {
+      }).catch((err: BusinessError) => {
         hilog.warn(DOMAIN, TAG, 'setWindowSystemBarProperties failed: %{public}s', err.message);
       });
-    }).catch((err: Error) => {
+    }).catch((err: BusinessError) => {
       hilog.warn(DOMAIN, TAG, 'getMainWindow failed: %{public}s', err.message);
     });
 
-    windowStage.loadContent('pages/Index', (err) => {
+    windowStage.loadContent('pages/Index', (err: BusinessError) => {
       if (err.code) {
         hilog.error(DOMAIN, TAG, 'Failed to load pages/Index. Cause: %{public}s', JSON.stringify(err));
         return;
