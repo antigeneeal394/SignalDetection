@@ -862,10 +862,15 @@ try {
       assert.equal(startIcon.width, 512);
       assert.equal(startIcon.height, 512);
 
-      const storeIcon = inspectPng(path.join(REPO_ROOT, 'store_assets/app_icon_512.png'));
-      assert.equal(storeIcon.width, 512);
-      assert.equal(storeIcon.height, 512);
-      assert.equal(storeIcon.cornerAlpha, 255, 'AppGallery store icon must be full-bleed opaque square');
+      const storeIcon1024 = inspectPng(path.join(REPO_ROOT, 'store_assets/app_icon_1024.png'));
+      assert.equal(storeIcon1024.width, 1024);
+      assert.equal(storeIcon1024.height, 1024);
+      assert.equal(storeIcon1024.cornerAlpha, 255, 'AppGallery 1024px store icon must be full-bleed opaque square');
+
+      const storeIcon512 = inspectPng(path.join(REPO_ROOT, 'store_assets/app_icon_512.png'));
+      assert.equal(storeIcon512.width, 512);
+      assert.equal(storeIcon512.height, 512);
+      assert.equal(storeIcon512.cornerAlpha, 255, 'AppGallery 512px store icon must be full-bleed opaque square');
     });
 
     test('AppGallery first-launch privacy consent gate, release docs & .gitignore key protection', () => {
@@ -882,7 +887,7 @@ try {
       const guideMd = fs.readFileSync(path.join(REPO_ROOT, 'docs/RELEASE_AND_APPGALLERY_GUIDE.md'), 'utf8');
       assert.ok(privacyMd.includes('ohos.permission.INTERNET'));
       assert.ok(privacyHtml.includes('<!DOCTYPE html>') && privacyHtml.includes('ohos.permission.INTERNET'));
-      assert.ok(guideMd.includes('Build APP(s)') && guideMd.includes('store_assets/app_icon_512.png'));
+      assert.ok(guideMd.includes('Build APP(s)') && guideMd.includes('store_assets/app_icon_1024.png'));
 
       const gitignore = fs.readFileSync(path.join(REPO_ROOT, '.gitignore'), 'utf8');
       for (const pat of ['*.p12', '*.cer', '*.csr', '*.p7b', '*.app', '*.hap']) {

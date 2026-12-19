@@ -14,7 +14,7 @@
 4. **发布级图标素材**：
    - 分层图标：`AppScope/resources/base/media/{background,foreground}.png`（`1024×1024`）
    - 启动页图标：`entry/src/main/resources/base/media/startIcon.png`（`512×512`）
-   - 应用市场商店图标：`store_assets/app_icon_512.png`（`512×512` 不透明方形 PNG，可直接上传 AGC）
+   - 应用市场商店图标：`store_assets/app_icon_1024.png`（`1024×1024` 24位不透明方形 PNG，可直接上传 HarmonyOS 开发者中心；另附 `512×512` 备用版 `store_assets/app_icon_512.png`）
 5. **设备类型收口**：`entry/src/main/module.json5` 已设为 `deviceTypes: ["phone"]`，避免因未专项适配平板横屏分屏导致审核驳回。
 6. **Release 混淆安全配置**：`entry/build-profile.json5` 中 `release` 的 `obfuscation` 已保持关闭，避免 ArkGuard 误混淆接口属性导致真机运行异常。
 7. **隐私政策网页就绪**：`docs/privacy_policy.html` 可一键通过 GitHub Pages 发布为公开 HTTPS 链接。
@@ -159,7 +159,7 @@ Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
 - **新版本特性（v1.0.0）**：
   > 首个正式版本发布：支持双卡蜂窝信号检测、WiFi 2.4G/5G/6G 信道分析、GNSS 卫星星空图与 NMEA 报文查看、设备硬件状态检测及离线 TXT 诊断报告导出。
 - **应用分类**：实用工具（或 系统工具）
-- **应用图标**：上传仓库中的 `store_assets/app_icon_512.png`（512×512 PNG）。
+- **应用图标**：上传仓库中的 `store_assets/app_icon_1024.png`（1024×1024 24位不透明 PNG）。
 - **应用截图**：上传第 2 节在 Mate 90 Pro 上截取的 3–5 张实机界面图。
 
 ### 3. 隐私标签与权限说明

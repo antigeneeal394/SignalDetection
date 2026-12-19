@@ -44,5 +44,5 @@
   ```
 - **隐私政策文档与托管网页**：[docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) / [docs/privacy_policy.html](docs/privacy_policy.html)
 - **华为应用市场（AppGallery Connect）正式打包与上架指南**：[docs/RELEASE_AND_APPGALLERY_GUIDE.md](docs/RELEASE_AND_APPGALLERY_GUIDE.md)
-- **应用市场 512×512 商店图标素材**：`store_assets/app_icon_512.png`
+- **应用市场 1024×1024 商店图标素材**：`store_assets/app_icon_1024.png`（另附 512×512：`store_assets/app_icon_512.png`）
 
