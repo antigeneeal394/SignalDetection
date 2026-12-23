@@ -1,4 +1,4 @@
-import { abilityAccessCtrl, bundleManager, common, PermissionRequestResult, Permissions } from '@kit.AbilityKit';
+import { abilityAccessCtrl, bundleManager, common, ConfigurationConstant, PermissionRequestResult, Permissions } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import {
   AppSettings,
@@ -228,6 +228,7 @@ struct Index {
         isFrozen: false,
         keepScreenOn: keepOn
       };
+      this.applyAppColorMode(this.themeMode);
       this.applyWindowTheme(darkMode);
       if (keepOn) {
         this.applyKeepScreenOn(true);
@@ -255,6 +256,26 @@ struct Index {
       ctx.terminateSelf().catch(() => {});
     } else {
       this.showToast('同意隐私声明后方可使用本应用');
+    }
+  }
+
+  private withdrawPrivacyConsentAndExit(): void {
+    this.stopPollingTimer();
+    if (this.locationCollector !== null) {
+      this.locationCollector.stop();
+    }
+    this.privacyAccepted = false;
+    this.showPrivacyDialog = true;
+    try {
+      AppStorage.setOrCreate<boolean>('pref_privacyAccepted', false);
+    } catch (_err) {
+      // Ignore outside UI runtime
+    }
+    const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+    if (ctx !== null) {
+      ctx.terminateSelf().catch(() => {});
+    } else {
+      this.showToast('已撤回隐私同意');
     }
   }
 
@@ -471,6 +492,24 @@ struct Index {
     }
   }
 
+  private applyAppColorMode(mode: string): void {
+    try {
+      const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+      if (ctx === null) {
+        return;
+      }
+      let target: ConfigurationConstant.ColorMode = ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET;
+      if (mode === 'dark') {
+        target = ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      } else if (mode === 'light') {
+        target = ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT;
+      }
+      ctx.getApplicationContext().setColorMode(target);
+    } catch (_err) {
+      // Ignore outside main ability runtime
+    }
+  }
+
   private applyWindowTheme(dark: boolean): void {
     try {
       const win: window.Window | undefined = AppStorage.get<window.Window>('mainWindow');
@@ -550,6 +589,7 @@ struct Index {
 
   private setThemeMode(mode: string): void {
     this.themeMode = mode;
+    this.applyAppColorMode(mode);
     const nextDark: boolean = this.resolveDarkMode(mode);
     this.updateSettings(
       this.settings.refreshIntervalSec,
@@ -565,6 +605,7 @@ struct Index {
   private toggleDarkMode(target?: boolean): void {
     const next: boolean = target !== undefined ? target : !this.settings.darkMode;
     this.themeMode = next ? 'dark' : 'light';
+    this.applyAppColorMode(this.themeMode);
     this.updateSettings(
       this.settings.refreshIntervalSec,
       next,
@@ -1135,17 +1176,32 @@ struct Index {
           }
           .width('100%')
         } else {
-          Button('关闭')
-            .width('100%')
-            .height(40)
-            .fontSize(13.5)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.palette().onPrimary)
-            .backgroundColor(this.palette().primary)
-            .borderRadius(12)
-            .onClick(() => {
-              this.showPrivacyDialog = false;
-            })
+          Row({ space: 10 }) {
+            Button('撤回同意并退出')
+              .layoutWeight(1)
+              .height(40)
+              .fontSize(13)
+              .fontColor(this.palette().poor)
+              .backgroundColor(this.palette().poorBg)
+              .border({ width: 1, color: this.palette().poor })
+              .borderRadius(12)
+              .onClick(() => {
+                this.withdrawPrivacyConsentAndExit();
+              })
+
+            Button('关闭')
+              .layoutWeight(1)
+              .height(40)
+              .fontSize(13.5)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.palette().onPrimary)
+              .backgroundColor(this.palette().primary)
+              .borderRadius(12)
+              .onClick(() => {
+                this.showPrivacyDialog = false;
+              })
+          }
+          .width('100%')
         }
       }
       .alignItems(HorizontalAlign.Start)

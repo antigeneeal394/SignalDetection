@@ -75,9 +75,9 @@ export struct DeviceView {
       Column({ space: 12 }) {
         // Hardware Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '硬件', subtitle: '', darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             Text(this.device.hardware.maxRefreshRateHz)
               .fontSize(11)
               .fontWeight(FontWeight.Bold)
@@ -85,8 +85,10 @@ export struct DeviceView {
               .padding({ left: 8, right: 8, top: 4, bottom: 4 })
               .borderRadius(8)
               .backgroundColor(this.palette().primarySoft)
+              .maxLines(1)
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           // Identity Banner
           Row({ space: 12 }) {

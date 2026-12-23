@@ -947,7 +947,18 @@ try {
       );
       assert.ok(indexSrc.includes("PersistentStorage.persistProp<string>('pref_themeMode', 'system')"));
       assert.ok(indexSrc.includes("@StorageProp('systemDarkMode')"));
+      assert.ok(indexSrc.includes('withdrawPrivacyConsentAndExit()'), 'Index must support in-app privacy consent withdrawal');
+      assert.ok(indexSrc.includes('.setColorMode('), 'Index must sync ApplicationContext colorMode for system sheets/controls');
       assert.ok(indexSrc.includes('minHeight: 48'), 'BottomTabButton must meet >=48vp touch target height');
+
+      for (const docRel of ['docs/privacy_policy.html', 'docs/PRIVACY_POLICY.md']) {
+        const docSrc = fs.readFileSync(path.join(REPO_ROOT, docRel), 'utf8');
+        assert.ok(
+          !/正式上架前|请填写您的联系邮箱|替换为您的真实/.test(docSrc),
+          `Unfinished placeholder text found in ${docRel}`
+        );
+        assert.ok(docSrc.includes('撤回同意并退出'), `${docRel} must document in-app consent withdrawal`);
+      }
 
       for (const canvasRel of [
         'entry/src/main/ets/components/SignalTrendCanvas.ets',
