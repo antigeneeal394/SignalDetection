@@ -14,11 +14,11 @@
     },
     {
       "name": "perm_approx_location_reason",
-      "value": "Used offline to scan nearby Wi-Fi networks and approximate location locally without internet access"
+      "value": "Used locally to scan nearby Wi-Fi channels and hotspot lists. All data stays on your phone and is never uploaded."
     },
     {
       "name": "perm_location_reason",
-      "value": "Used offline to read WGS-84 coordinates, GNSS satellite skyplot, and NMEA messages locally"
+      "value": "Used locally to show current coordinates, altitude, and satellite signal status. All data stays on your phone and is never uploaded."
     }
   ]
 }

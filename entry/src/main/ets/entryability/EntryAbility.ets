@@ -1,4 +1,4 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, ConfigurationConstant, EnvironmentCallback, UIAbility, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
@@ -7,17 +7,40 @@ const DOMAIN: number = 0x0000;
 const TAG: string = 'SignalClearAbility';
 
 export default class EntryAbility extends UIAbility {
+  private envCallbackId: number = -1;
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
-    try {
-      this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
-    } catch (err) {
-      hilog.warn(DOMAIN, TAG, 'setColorMode skipped: %{public}s', JSON.stringify(err));
-    }
     AppStorage.setOrCreate<string>('appFilesDir', this.context.filesDir);
+    try {
+      const initDark: boolean = this.context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+      AppStorage.setOrCreate<boolean>('systemDarkMode', initDark);
+      const envCallback: EnvironmentCallback = {
+        onConfigurationUpdated(config: Configuration): void {
+          const nextDark: boolean = config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+          AppStorage.setOrCreate<boolean>('systemDarkMode', nextDark);
+        },
+        onMemoryLevel(_level: AbilityConstant.MemoryLevel): void {
+          // No-op
+        }
+      };
+      this.envCallbackId = this.context.getApplicationContext().on('environment', envCallback);
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'register environment callback skipped: %{public}s', JSON.stringify(err));
+    }
     hilog.info(DOMAIN, TAG, 'EntryAbility onCreate');
   }
 
   onDestroy(): void {
+    if (this.envCallbackId >= 0) {
+      try {
+        this.context.getApplicationContext().off('environment', this.envCallbackId).catch((err: BusinessError) => {
+          hilog.warn(DOMAIN, TAG, 'off environment failed: %{public}s', err.message);
+        });
+      } catch (_err) {
+        // Ignore cleanup failure
+      }
+      this.envCallbackId = -1;
+    }
     hilog.info(DOMAIN, TAG, 'EntryAbility onDestroy');
   }
 
@@ -25,8 +48,10 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, TAG, 'EntryAbility onWindowStageCreate');
     windowStage.getMainWindow().then((win: window.Window) => {
       AppStorage.setOrCreate<window.Window>('mainWindow', win);
-      const isDark: boolean = AppStorage.get<boolean>('pref_darkMode') ?? false;
-      const barBg: string = isDark ? '#122224' : '#FFFFFF';
+      const themeMode: string = AppStorage.get<string>('pref_themeMode') ?? 'system';
+      const sysDark: boolean = AppStorage.get<boolean>('systemDarkMode') ?? false;
+      const isDark: boolean = themeMode === 'dark' || (themeMode === 'system' && sysDark);
+      const barBg: string = isDark ? '#122124' : '#FFFFFF';
       const barFg: string = isDark ? '#EAF6F5' : '#0F292A';
       win.setWindowSystemBarProperties({
         statusBarColor: barBg,

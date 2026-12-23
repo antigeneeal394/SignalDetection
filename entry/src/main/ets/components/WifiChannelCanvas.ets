@@ -316,5 +316,10 @@ export struct WifiChannelCanvas {
         this.isReady = true;
         this.draw();
       })
+      .onAreaChange((oldArea: Area, newArea: Area) => {
+        if (this.isReady && (oldArea.width !== newArea.width || oldArea.height !== newArea.height)) {
+          this.draw();
+        }
+      })
   }
 }

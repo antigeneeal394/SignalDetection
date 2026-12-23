@@ -919,6 +919,61 @@ try {
         }
       }
     });
+
+    test('HarmonyOS UX hardening: system dark mode, dark splash, WiFi scan gate, canvas resize & plain permission reasons', () => {
+      const abilitySrc = fs.readFileSync(path.join(REPO_ROOT, 'entry/src/main/ets/entryability/EntryAbility.ets'), 'utf8');
+      assert.ok(abilitySrc.includes("on('environment'"), 'EntryAbility must subscribe to system environment updates');
+      assert.ok(abilitySrc.includes("off('environment'"), 'EntryAbility must unregister environment listener in onDestroy');
+      assert.ok(abilitySrc.includes("AppStorage.setOrCreate<boolean>('systemDarkMode'"), 'EntryAbility must publish systemDarkMode');
+
+      const darkColorPath = path.join(REPO_ROOT, 'entry/src/main/resources/dark/element/color.json');
+      assert.ok(fs.existsSync(darkColorPath), 'Dark mode start_window_background resource must exist');
+      const darkColorObj = parseJson5Loose(fs.readFileSync(darkColorPath, 'utf8'));
+      assert.ok(
+        (darkColorObj.color || []).some((c) => c.name === 'start_window_background'),
+        'dark/element/color.json must define start_window_background'
+      );
+
+      const wifiSrc = fs.readFileSync(path.join(REPO_ROOT, 'entry/src/main/ets/services/WifiCollector.ets'), 'utf8');
+      assert.ok(
+        wifiSrc.includes('if (!wifiEnabled || !canScanNearby)'),
+        'WifiCollector must gate getScanInfoList behind location permission (canScanNearby)'
+      );
+
+      const indexSrc = fs.readFileSync(path.join(REPO_ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+      assert.ok(
+        indexSrc.includes('this.wifiCollector.collect(this.wifiState, this.hasLocationPermission)'),
+        'Index must pass hasLocationPermission into WifiCollector.collect'
+      );
+      assert.ok(indexSrc.includes("PersistentStorage.persistProp<string>('pref_themeMode', 'system')"));
+      assert.ok(indexSrc.includes("@StorageProp('systemDarkMode')"));
+      assert.ok(indexSrc.includes('minHeight: 48'), 'BottomTabButton must meet >=48vp touch target height');
+
+      for (const canvasRel of [
+        'entry/src/main/ets/components/SignalTrendCanvas.ets',
+        'entry/src/main/ets/components/WifiChannelCanvas.ets',
+        'entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets'
+      ]) {
+        const cSrc = fs.readFileSync(path.join(REPO_ROOT, canvasRel), 'utf8');
+        assert.ok(cSrc.includes('.onAreaChange('), `${canvasRel} must handle area resize redraws`);
+      }
+
+      for (const strRel of [
+        'entry/src/main/resources/base/element/string.json',
+        'entry/src/main/resources/zh_CN/element/string.json',
+        'entry/src/main/resources/en_US/element/string.json'
+      ]) {
+        const strObj = parseJson5Loose(fs.readFileSync(path.join(REPO_ROOT, strRel), 'utf8'));
+        for (const item of strObj.string || []) {
+          if (item.name.startsWith('perm_')) {
+            assert.ok(
+              !/WGS-84|GNSS|NMEA/.test(item.value),
+              `Permission reason ${item.name} in ${strRel} should avoid technical acronyms: ${item.value}`
+            );
+          }
+        }
+      }
+    });
   });
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });

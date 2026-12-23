@@ -274,6 +274,8 @@ export struct CellularView {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.palette().textPrimary)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .flexShrink(1)
                 if (this.currentSlot().isRoaming) {
                   Text('漫游')
                     .fontSize(10)
@@ -290,6 +292,8 @@ export struct CellularView {
               )
                 .fontSize(12)
                 .fontColor(this.palette().textSecondary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
@@ -320,9 +324,9 @@ export struct CellularView {
 
         // Serving Cell Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '服务小区', subtitle: this.coordSummary(), darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             if (this.currentSlot().servingCell.band !== '-') {
               Text(this.currentSlot().servingCell.band)
                 .fontSize(12)
@@ -334,6 +338,7 @@ export struct CellularView {
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Row({ space: 8 }) {
             FreshMetricTile({
@@ -417,21 +422,28 @@ export struct CellularView {
 
         // Signal Trend Chart Card
         Column({ space: 12 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '信号强度', subtitle: '点击下方指标卡片切换 60 秒实时曲线', darkMode: this.darkMode })
-            Blank()
-            Text('指标说明')
-              .fontSize(11)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.palette().primary)
-              .padding({ left: 9, right: 9, top: 4, bottom: 4 })
-              .borderRadius(50)
-              .backgroundColor(this.palette().primarySoft)
-              .onClick(() => {
-                this.onShowMetricGuide();
-              })
+              .layoutWeight(1)
+            Row() {
+              Text('指标说明')
+                .fontSize(11.5)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.palette().primary)
+                .maxLines(1)
+            }
+            .constraintSize({ minHeight: 32 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: 11, right: 11, top: 4, bottom: 4 })
+            .borderRadius(50)
+            .backgroundColor(this.palette().primarySoft)
+            .onClick(() => {
+              this.onShowMetricGuide();
+            })
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Row({ space: 8 }) {
             SignalSelectorTile({
@@ -490,9 +502,9 @@ export struct CellularView {
 
         // Neighbor Cells Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '邻小区', subtitle: '', darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             Text(`共 ${this.currentSlot().neighborCells.length} 个`)
               .fontSize(11)
               .fontColor(this.palette().textSecondary)
@@ -514,12 +526,12 @@ export struct CellularView {
               .backgroundColor(this.palette().subtleTile)
           } else {
             Row() {
-              Text('BAND').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05)
-              Text('频点').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).textAlign(TextAlign.Center)
-              Text('PCI').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center)
-              Text('RSSI').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center)
-              Text('RSRP').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center)
-              Text('RSRQ').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center)
+              Text('BAND').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).maxLines(1)
+              Text('频点').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1)
+              Text('PCI').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
+              Text('RSSI').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
+              Text('RSRP').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center).maxLines(1)
+              Text('RSRQ').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
             }
             .width('100%')
             .padding({ left: 8, right: 8, top: 7, bottom: 7 })
@@ -529,10 +541,10 @@ export struct CellularView {
             ForEach(this.currentSlot().neighborCells, (nc: NeighborCellInfo, idx: number) => {
               Column() {
                 Row() {
-                  Text(nc.band).fontSize(12).fontWeight(FontWeight.Bold).fontColor(this.palette().primary).layoutWeight(1.05)
-                  Text(nc.arfcn !== null ? `${nc.arfcn}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(1.25).textAlign(TextAlign.Center)
-                  Text(nc.pci !== null ? `${nc.pci}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.9).textAlign(TextAlign.Center)
-                  Text(nc.rssi !== null ? `${nc.rssi}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center)
+                  Text(nc.band).fontSize(12).fontWeight(FontWeight.Bold).fontColor(this.palette().primary).layoutWeight(1.05).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(nc.arfcn !== null ? `${nc.arfcn}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(nc.pci !== null ? `${nc.pci}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
+                  Text(nc.rssi !== null ? `${nc.rssi}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
                   Row() {
                     Text(nc.rsrp !== null ? `${nc.rsrp}` : '-')
                       .fontSize(12)
@@ -541,11 +553,12 @@ export struct CellularView {
                       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                       .borderRadius(6)
                       .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeRsrp(nc.rsrp)))
+                      .maxLines(1)
                   }
                   .layoutWeight(1.15)
                   .justifyContent(FlexAlign.Center)
 
-                  Text(nc.rsrq !== null ? `${nc.rsrq}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center)
+                  Text(nc.rsrq !== null ? `${nc.rsrq}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
                 }
                 .width('100%')
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })

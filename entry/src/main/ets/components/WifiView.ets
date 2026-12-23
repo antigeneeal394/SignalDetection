@@ -165,18 +165,25 @@ export struct WifiView {
               .fontSize(12)
               .fontColor(this.palette().primary)
               .layoutWeight(1)
-            Text('去授权')
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.palette().onPrimary)
-              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-              .borderRadius(50)
-              .backgroundColor(this.palette().primary)
-              .onClick(() => {
-                this.onRequestPermission();
-              })
+            Row() {
+              Text('去授权')
+                .fontSize(12)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().onPrimary)
+                .maxLines(1)
+            }
+            .constraintSize({ minHeight: 32 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+            .borderRadius(50)
+            .backgroundColor(this.palette().primary)
+            .onClick(() => {
+              this.onRequestPermission();
+            })
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
           .borderRadius(16)
           .backgroundColor(this.palette().primarySoft)
@@ -184,13 +191,13 @@ export struct WifiView {
 
         // Connected WiFi Topology + 60s Trend Card
         Column({ space: 12 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({
               title: '已连接',
               subtitle: this.wifi.connected.isConnected ? this.wifi.connected.wifiStandardName : '当前无活跃 WiFi 链路',
               darkMode: this.darkMode
             })
-            Blank()
+              .layoutWeight(1)
             if (this.wifi.connected.isConnected) {
               Text(
                 `${this.wifi.connected.rssi !== null ? `${this.wifi.connected.rssi} dBm` : '-'} · ` +
@@ -202,9 +209,11 @@ export struct WifiView {
                 .padding({ left: 9, right: 9, top: 4, bottom: 4 })
                 .borderRadius(50)
                 .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(this.wifi.connected.rssi)))
+                .maxLines(1)
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           if (!this.wifi.connected.isConnected) {
             Text(this.wifi.wifiEnabled
@@ -235,10 +244,12 @@ export struct WifiView {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.palette().textPrimary)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Text(SignalConverters.maskIfPrivate(this.wifi.connected.ipv4Address, this.privacyMask))
                   .fontSize(11)
                   .fontColor(this.palette().textSecondary)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 if (this.wifi.connected.ipv6Address !== '-') {
                   Text(SignalConverters.maskIfPrivate(this.wifi.connected.ipv6Address, this.privacyMask))
                     .fontSize(9.5)
@@ -262,6 +273,8 @@ export struct WifiView {
                   .fontSize(12)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.palette().textPrimary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Text(
                   `${this.wifi.connected.frequencyMhz !== null ? `${this.wifi.connected.frequencyMhz} MHz` : '-'} · ` +
                   `信道 ${this.wifi.connected.channel !== null ? `${this.wifi.connected.channel}` : '-'}`
@@ -269,6 +282,7 @@ export struct WifiView {
                   .fontSize(10.5)
                   .fontColor(this.palette().textSecondary)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Text('◄━━━━━━►')
                   .fontSize(10)
                   .fontColor(this.palette().primary)
@@ -296,6 +310,7 @@ export struct WifiView {
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.palette().textPrimary)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
                 Text(SignalConverters.maskIfPrivate(this.wifi.connected.bssid, this.privacyMask))
                   .fontSize(9.5)
                   .fontColor(this.palette().textSecondary)
@@ -305,6 +320,7 @@ export struct WifiView {
                   .fontSize(9.5)
                   .fontColor(this.palette().textMuted)
                   .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
               }
               .layoutWeight(1)
               .alignItems(HorizontalAlign.Center)
@@ -356,9 +372,9 @@ export struct WifiView {
 
         // Channel Spectrum Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '信道分析', subtitle: '', darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             Row({ space: 5 }) {
               ForEach(this.bandOptions(), (b: WifiBandFilter) => {
                 FreshPillChip({
@@ -373,6 +389,7 @@ export struct WifiView {
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           WifiChannelCanvas({
             accessPoints: this.wifi.scanResults,
@@ -399,24 +416,30 @@ export struct WifiView {
 
         // Hotspot List Card (MAC / AP mode toggle)
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({
               title: '热点列表',
               subtitle: `共扫描到 ${this.wifi.scanResults.length} 个热点`,
               darkMode: this.darkMode
             })
-            Blank()
+              .layoutWeight(1)
             Row({ space: 5 }) {
-              Text('刷新')
-                .fontSize(11)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.palette().primary)
-                .padding({ left: 9, right: 9, top: 4, bottom: 4 })
-                .borderRadius(50)
-                .backgroundColor(this.palette().primarySoft)
-                .onClick(() => {
-                  this.onRefreshScan();
-                })
+              Row() {
+                Text('刷新')
+                  .fontSize(11.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.palette().primary)
+                  .maxLines(1)
+              }
+              .constraintSize({ minHeight: 32 })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+              .borderRadius(50)
+              .backgroundColor(this.palette().primarySoft)
+              .onClick(() => {
+                this.onRefreshScan();
+              })
 
               FreshPillChip({
                 text: 'MAC',
@@ -437,6 +460,7 @@ export struct WifiView {
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           if (this.wifi.scanResults.length === 0) {
             Text('暂未发现周边 WiFi 热点，请检查 WiFi 与位置权限后点击「刷新」')
@@ -460,6 +484,7 @@ export struct WifiView {
                         .fontColor(this.palette().textPrimary)
                         .maxLines(1)
                         .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .flexShrink(1)
                       Text(ap.band.toString())
                         .fontSize(10)
                         .fontColor(this.palette().textSecondary)
@@ -467,6 +492,7 @@ export struct WifiView {
                         .borderRadius(5)
                         .backgroundColor(this.palette().subtleTile)
                     }
+                    .width('100%')
                     Text(
                       `${SignalConverters.maskIfPrivate(ap.bssid, this.privacyMask)} · ` +
                       `${ap.frequencyMhz} MHz · 信道 ${ap.channel} · ${ap.bandwidthMhz}M`
@@ -486,6 +512,7 @@ export struct WifiView {
                     .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                     .borderRadius(8)
                     .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(ap.rssi)))
+                    .maxLines(1)
                 }
                 .width('100%')
                 .padding({ top: 9, bottom: 9 })
@@ -509,6 +536,7 @@ export struct WifiView {
                         .fontColor(this.palette().textPrimary)
                         .maxLines(1)
                         .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .flexShrink(1)
                       if (grp.nodes.length > 1) {
                         Text(`${grp.nodes.length} 节点`)
                           .fontSize(10)
@@ -518,6 +546,7 @@ export struct WifiView {
                           .backgroundColor(this.palette().primarySoft)
                       }
                     }
+                    .width('100%')
                     if (grp.nodes.length === 1) {
                       Text(
                         `${SignalConverters.maskIfPrivate(grp.primaryAp.bssid, this.privacyMask)} · ` +
@@ -526,6 +555,7 @@ export struct WifiView {
                         .fontSize(11)
                         .fontColor(this.palette().textMuted)
                         .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
                     }
                   }
                   .alignItems(HorizontalAlign.Start)
@@ -538,6 +568,7 @@ export struct WifiView {
                     .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                     .borderRadius(8)
                     .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(grp.primaryAp.rssi)))
+                    .maxLines(1)
                 }
                 .width('100%')
                 .alignItems(VerticalAlign.Center)
@@ -545,19 +576,25 @@ export struct WifiView {
                 if (grp.nodes.length > 1) {
                   Column({ space: 5 }) {
                     ForEach(grp.nodes, (node: WifiAccessPoint, nIdx: number) => {
-                      Row() {
+                      Row({ space: 6 }) {
                         Text(SignalConverters.maskIfPrivate(node.bssid, this.privacyMask))
                           .fontSize(10.5)
                           .fontColor(this.palette().textSecondary)
-                        Blank()
+                          .maxLines(1)
+                          .textOverflow({ overflow: TextOverflow.Ellipsis })
+                          .layoutWeight(1.1)
                         Text(`${node.frequencyMhz}M · CH ${node.channel} · ${node.bandwidthMhz}M`)
                           .fontSize(10.5)
                           .fontColor(this.palette().textMuted)
-                        Blank()
+                          .maxLines(1)
+                          .textOverflow({ overflow: TextOverflow.Ellipsis })
+                          .textAlign(TextAlign.Center)
+                          .layoutWeight(1.2)
                         Text(`${node.rssi} dBm`)
                           .fontSize(10.5)
                           .fontWeight(FontWeight.Bold)
                           .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeWifiRssi(node.rssi)))
+                          .maxLines(1)
                       }
                       .width('100%')
                     }, (node: WifiAccessPoint, nIdx: number) => `node_${nIdx}_${node.bssid}`)

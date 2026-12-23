@@ -152,6 +152,11 @@ export struct SatelliteSkyPlotCanvas {
           this.isReady = true;
           this.draw();
         })
+        .onAreaChange((oldArea: Area, newArea: Area) => {
+          if (this.isReady && (oldArea.width !== newArea.width || oldArea.height !== newArea.height)) {
+            this.draw();
+          }
+        })
     }
     .width('100%')
     .justifyContent(FlexAlign.Center)

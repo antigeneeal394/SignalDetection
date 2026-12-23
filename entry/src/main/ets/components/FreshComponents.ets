@@ -23,6 +23,8 @@ export struct FreshSectionTitle {
           .fontSize(15)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.palette().textPrimary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         if (this.subtitle.length > 0) {
           Text(this.subtitle)
             .fontSize(11)
@@ -32,6 +34,7 @@ export struct FreshSectionTitle {
         }
       }
       .alignItems(HorizontalAlign.Start)
+      .flexShrink(1)
     }
     .alignItems(VerticalAlign.Center)
   }
@@ -66,6 +69,7 @@ export struct FreshMetricTile {
         .fontSize(11)
         .fontColor(this.palette().textMuted)
         .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
       Text(this.value)
         .fontSize(this.boldValue ? 13.5 : 13)
         .fontWeight(this.boldValue ? FontWeight.Bold : FontWeight.Medium)
@@ -101,6 +105,9 @@ export struct FreshKvRow {
           .fontSize(13)
           .fontColor(this.palette().textSecondary)
           .margin({ right: 12 })
+          .flexShrink(1)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
         Blank()
         Text(this.val)
           .fontSize(13)
@@ -134,17 +141,23 @@ export struct FreshPillChip {
   }
 
   build() {
-    Text(this.text)
-      .fontSize(11)
-      .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
-      .fontColor(this.selected ? this.palette().onPrimary : this.palette().textSecondary)
-      .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-      .borderRadius(50)
-      .backgroundColor(this.selected ? this.palette().primary : this.palette().subtleTile)
-      .border({ width: 0.8, color: this.selected ? this.palette().primary : this.palette().border })
-      .onClick(() => {
-        this.onTap();
-      })
+    Row() {
+      Text(this.text)
+        .fontSize(11.5)
+        .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
+        .fontColor(this.selected ? this.palette().onPrimary : this.palette().textSecondary)
+        .maxLines(1)
+    }
+    .constraintSize({ minHeight: 32 })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center)
+    .padding({ left: 11, right: 11, top: 4, bottom: 4 })
+    .borderRadius(50)
+    .backgroundColor(this.selected ? this.palette().primary : this.palette().subtleTile)
+    .border({ width: 0.8, color: this.selected ? this.palette().primary : this.palette().border })
+    .onClick(() => {
+      this.onTap();
+    })
   }
 }
 

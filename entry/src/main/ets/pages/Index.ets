@@ -47,9 +47,9 @@ struct TopActionPill {
         .fontWeight(FontWeight.Bold)
         .fontColor(this.active ? this.activeColor : this.palette().textSecondary)
     }
-    .width(34)
-    .height(34)
-    .borderRadius(17)
+    .width(38)
+    .height(38)
+    .borderRadius(19)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.active ? this.palette().primarySoft : this.palette().subtleTile)
     .border({ width: 0.8, color: this.active ? this.activeColor : this.palette().border })
@@ -83,7 +83,9 @@ struct BottomTabButton {
         .fontColor(this.active ? this.palette().primary : this.palette().textMuted)
     }
     .width('100%')
-    .padding({ top: 7, bottom: 7 })
+    .constraintSize({ minHeight: 48 })
+    .justifyContent(FlexAlign.Center)
+    .padding({ top: 6, bottom: 6 })
     .borderRadius(16)
     .backgroundColor(this.active ? this.palette().primarySoft : Color.Transparent)
     .onClick(() => {
@@ -145,6 +147,8 @@ struct Index {
   @State deviceState: DeviceTabState = createEmptyDeviceState();
   @State settings: AppSettings = createDefaultSettings();
   @State hasLocationPermission: boolean = false;
+  @StorageProp('systemDarkMode') @Watch('onSystemDarkModeChanged') systemDarkMode: boolean = false;
+  @State themeMode: string = 'system';
 
   @State showSettingsSheet: boolean = false;
   @State showNmeaSheet: boolean = false;
@@ -153,6 +157,7 @@ struct Index {
   @State showPrivacyDialog: boolean = false;
 
   private readonly refreshOptions: number[] = [1, 2, 3, 5];
+  private readonly themeModes: string[] = ['system', 'light', 'dark'];
   private cellularCollector: CellularCollector = new CellularCollector();
   private wifiCollector: WifiCollector = new WifiCollector();
   private deviceCollector: DeviceInfoCollector = new DeviceInfoCollector();
@@ -200,15 +205,19 @@ struct Index {
     try {
       PersistentStorage.persistProp<boolean>('pref_privacyAccepted', false);
       PersistentStorage.persistProp<number>('pref_refreshIntervalSec', 2);
+      PersistentStorage.persistProp<string>('pref_themeMode', 'system');
       PersistentStorage.persistProp<boolean>('pref_darkMode', false);
       PersistentStorage.persistProp<boolean>('pref_privacyMaskEnabled', false);
       PersistentStorage.persistProp<boolean>('pref_keepScreenOn', false);
 
       const accepted: boolean = AppStorage.get<boolean>('pref_privacyAccepted') ?? false;
       const refreshSec: number = AppStorage.get<number>('pref_refreshIntervalSec') ?? 2;
-      const darkMode: boolean = AppStorage.get<boolean>('pref_darkMode') ?? false;
+      const savedThemeMode: string = AppStorage.get<string>('pref_themeMode') ?? 'system';
       const privacyMask: boolean = AppStorage.get<boolean>('pref_privacyMaskEnabled') ?? false;
       const keepOn: boolean = AppStorage.get<boolean>('pref_keepScreenOn') ?? false;
+
+      this.themeMode = (savedThemeMode === 'light' || savedThemeMode === 'dark') ? savedThemeMode : 'system';
+      const darkMode: boolean = this.resolveDarkMode(this.themeMode);
 
       this.privacyAccepted = accepted;
       this.showPrivacyDialog = !accepted;
@@ -273,6 +282,9 @@ struct Index {
   }
 
   onPageShow(): void {
+    if (this.themeMode === 'system') {
+      this.onSystemDarkModeChanged();
+    }
     this.applyWindowTheme(this.settings.darkMode);
     if (!this.privacyAccepted) {
       return;
@@ -416,7 +428,7 @@ struct Index {
       const filesDir: string = this.getFilesDir();
       const realDevice: DeviceTabState = this.deviceCollector.collect(filesDir);
       const nextSlots: SimSlotState[] = await this.cellularCollector.collectSlots(this.simSlots);
-      const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState);
+      const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState, this.hasLocationPermission);
       if (!this.settings.isFrozen) {
         this.simSlots = nextSlots;
         this.wifiState = nextWifi;
@@ -424,6 +436,38 @@ struct Index {
       }
     } finally {
       this.isSampling = false;
+    }
+  }
+
+  private resolveDarkMode(mode: string): boolean {
+    if (mode === 'dark') {
+      return true;
+    }
+    if (mode === 'light') {
+      return false;
+    }
+    return this.systemDarkMode;
+  }
+
+  private themeModeLabel(mode: string): string {
+    if (mode === 'dark') return '深色';
+    if (mode === 'light') return '浅色';
+    return '跟随系统';
+  }
+
+  onSystemDarkModeChanged(): void {
+    if (this.themeMode === 'system') {
+      const nextDark: boolean = this.systemDarkMode;
+      if (nextDark !== this.settings.darkMode) {
+        this.updateSettings(
+          this.settings.refreshIntervalSec,
+          nextDark,
+          this.settings.privacyMaskEnabled,
+          this.settings.isFrozen,
+          this.settings.keepScreenOn
+        );
+        this.applyWindowTheme(nextDark);
+      }
     }
   }
 
@@ -472,6 +516,7 @@ struct Index {
     try {
       AppStorage.setOrCreate<number>('pref_refreshIntervalSec', refreshSec);
       AppStorage.setOrCreate<boolean>('pref_darkMode', darkMode);
+      AppStorage.setOrCreate<string>('pref_themeMode', this.themeMode);
       AppStorage.setOrCreate<boolean>('pref_privacyMaskEnabled', privacy);
       AppStorage.setOrCreate<boolean>('pref_keepScreenOn', keepOn);
     } catch (_err) {
@@ -503,8 +548,23 @@ struct Index {
     this.showToast(next ? '已锁定当前数据，便于截图查看' : '已恢复实时采样');
   }
 
+  private setThemeMode(mode: string): void {
+    this.themeMode = mode;
+    const nextDark: boolean = this.resolveDarkMode(mode);
+    this.updateSettings(
+      this.settings.refreshIntervalSec,
+      nextDark,
+      this.settings.privacyMaskEnabled,
+      this.settings.isFrozen,
+      this.settings.keepScreenOn
+    );
+    this.applyWindowTheme(nextDark);
+    this.showToast(`外观模式已切换为：${this.themeModeLabel(mode)}`);
+  }
+
   private toggleDarkMode(target?: boolean): void {
     const next: boolean = target !== undefined ? target : !this.settings.darkMode;
+    this.themeMode = next ? 'dark' : 'light';
     this.updateSettings(
       this.settings.refreshIntervalSec,
       next,
@@ -638,34 +698,62 @@ struct Index {
 
           Row({ space: 8 }) {
             ForEach(this.refreshOptions, (sec: number) => {
-              Text(`${sec}秒`)
-                .fontSize(12)
-                .fontWeight(this.settings.refreshIntervalSec === sec ? FontWeight.Bold : FontWeight.Medium)
-                .fontColor(this.settings.refreshIntervalSec === sec ? this.palette().onPrimary : this.palette().textSecondary)
-                .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-                .borderRadius(50)
-                .backgroundColor(this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().subtleTile)
-                .border({ width: 0.8, color: this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().border })
-                .onClick(() => {
-                  this.updateRefreshInterval(sec);
-                })
+              Row() {
+                Text(`${sec}秒`)
+                  .fontSize(12)
+                  .fontWeight(this.settings.refreshIntervalSec === sec ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(this.settings.refreshIntervalSec === sec ? this.palette().onPrimary : this.palette().textSecondary)
+                  .maxLines(1)
+              }
+              .constraintSize({ minHeight: 32 })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+              .borderRadius(50)
+              .backgroundColor(this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().subtleTile)
+              .border({ width: 0.8, color: this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().border })
+              .onClick(() => {
+                this.updateRefreshInterval(sec);
+              })
             }, (sec: number) => `sec_${sec}`)
           }
         }
         .alignItems(HorizontalAlign.Start)
         .width('100%')
 
-        Divider().strokeWidth(0.7).color(this.palette().divider)
+        // Appearance mode (Follow System / Light / Dark)
+        Column({ space: 8 }) {
+          Text('外观主题')
+            .fontSize(13.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.palette().textPrimary)
 
-        SettingToggleRow({
-          title: '深色护眼模式',
-          subtitle: '在浅色清新薄荷与深青夜间界面间切换',
-          checked: this.settings.darkMode,
-          darkMode: this.settings.darkMode,
-          onToggleChange: (v: boolean) => {
-            this.toggleDarkMode(v);
+          Row({ space: 8 }) {
+            ForEach(this.themeModes, (mode: string) => {
+              Row() {
+                Text(this.themeModeLabel(mode))
+                  .fontSize(12)
+                  .fontWeight(this.themeMode === mode ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(this.themeMode === mode ? this.palette().onPrimary : this.palette().textSecondary)
+                  .maxLines(1)
+              }
+              .constraintSize({ minHeight: 32 })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+              .borderRadius(50)
+              .backgroundColor(this.themeMode === mode ? this.palette().primary : this.palette().subtleTile)
+              .border({ width: 0.8, color: this.themeMode === mode ? this.palette().primary : this.palette().border })
+              .onClick(() => {
+                this.setThemeMode(mode);
+              })
+            }, (mode: string) => `theme_${mode}`)
           }
-        })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .width('100%')
+
+        Divider().strokeWidth(0.7).color(this.palette().divider)
         SettingToggleRow({
           title: '隐私遮罩（截图脱敏）',
           subtitle: '自动隐藏经纬度、IP、路由 MAC 与小区编号',
@@ -867,55 +955,64 @@ struct Index {
           .fontWeight(FontWeight.Bold)
           .fontColor(this.palette().textPrimary)
 
-        Column({ space: 4 }) {
-          Text('RSRP（参考信号接收功率，dBm）')
-            .fontSize(12.5)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.palette().primary)
-          Text('数值越接近 0 信号越强：\n• ≥ -85：极佳   • -85 ~ -100：良好\n• -100 ~ -112：一般   • < -112：较差')
-            .fontSize(12)
-            .lineHeight(18)
-            .fontColor(this.palette().textSecondary)
-        }
-        .alignItems(HorizontalAlign.Start)
-        .width('100%')
-        .padding(10)
-        .borderRadius(12)
-        .backgroundColor(this.palette().subtleTile)
+        Scroll() {
+          Column({ space: 10 }) {
+            Column({ space: 4 }) {
+              Text('RSRP（参考信号接收功率，dBm）')
+                .fontSize(12.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().primary)
+              Text('数值越接近 0 信号越强：\n• ≥ -85：极佳   • -85 ~ -100：良好\n• -100 ~ -112：一般   • < -112：较差')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.palette().textSecondary)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+            .padding(10)
+            .borderRadius(12)
+            .backgroundColor(this.palette().subtleTile)
 
-        Column({ space: 4 }) {
-          Text('RSRQ（参考信号接收质量，dB）')
-            .fontSize(12.5)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.palette().primary)
-          Text('综合反映信号强度与小区干扰：\n• ≥ -8：极佳   • -8 ~ -12：良好\n• -12 ~ -16：一般   • < -16：干扰较重')
-            .fontSize(12)
-            .lineHeight(18)
-            .fontColor(this.palette().textSecondary)
-        }
-        .alignItems(HorizontalAlign.Start)
-        .width('100%')
-        .padding(10)
-        .borderRadius(12)
-        .backgroundColor(this.palette().subtleTile)
+            Column({ space: 4 }) {
+              Text('RSRQ（参考信号接收质量，dB）')
+                .fontSize(12.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().primary)
+              Text('综合反映信号强度与小区干扰：\n• ≥ -8：极佳   • -8 ~ -12：良好\n• -12 ~ -16：一般   • < -16：干扰较重')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.palette().textSecondary)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+            .padding(10)
+            .borderRadius(12)
+            .backgroundColor(this.palette().subtleTile)
 
-        Column({ space: 4 }) {
-          Text('SINR（信噪比，dB）')
-            .fontSize(12.5)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.palette().primary)
-          Text('直接影响 4G / 5G 实际速率：\n• ≥ 15：高速流畅   • 8 ~ 15：良好\n• 0 ~ 8：一般   • < 0：底噪过高易卡顿')
-            .fontSize(12)
-            .lineHeight(18)
-            .fontColor(this.palette().textSecondary)
+            Column({ space: 4 }) {
+              Text('SINR（信噪比，dB）')
+                .fontSize(12.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().primary)
+              Text('直接影响 4G / 5G 实际速率：\n• ≥ 15：高速流畅   • 8 ~ 15：良好\n• 0 ~ 8：一般   • < 0：底噪过高易卡顿')
+                .fontSize(12)
+                .lineHeight(18)
+                .fontColor(this.palette().textSecondary)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+            .padding(10)
+            .borderRadius(12)
+            .backgroundColor(this.palette().subtleTile)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
         }
-        .alignItems(HorizontalAlign.Start)
+        .scrollBar(BarState.Off)
+        .constraintSize({ maxHeight: '62%' })
         .width('100%')
-        .padding(10)
-        .borderRadius(12)
-        .backgroundColor(this.palette().subtleTile)
 
-        Button('知道了')
+        Button('关闭')
           .width('100%')
           .height(40)
           .fontSize(13.5)
@@ -962,8 +1059,12 @@ struct Index {
             .fontSize(16)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.palette().textPrimary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(1)
         }
         .alignItems(VerticalAlign.Center)
+        .width('100%')
 
         Scroll() {
           Column({ space: 8 }) {
@@ -1003,7 +1104,7 @@ struct Index {
           .width('100%')
         }
         .scrollBar(BarState.Off)
-        .constraintSize({ maxHeight: 320 })
+        .constraintSize({ maxHeight: '55%' })
         .width('100%')
 
         if (!this.privacyAccepted) {
@@ -1034,7 +1135,7 @@ struct Index {
           }
           .width('100%')
         } else {
-          Button('我知道了')
+          Button('关闭')
             .width('100%')
             .height(40)
             .fontSize(13.5)
@@ -1063,12 +1164,15 @@ struct Index {
       Column() {
         // Fresh Mint-Teal Top App Bar
         Column() {
-          Row() {
-            Row({ space: 8 }) {
+          Row({ space: 8 }) {
+            Row({ space: 6 }) {
               Text('清讯信号')
-                .fontSize(19)
+                .fontSize(18)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.palette().textPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .flexShrink(1)
 
               Row({ space: 4 }) {
                 Column()
@@ -1080,14 +1184,14 @@ struct Index {
                   .fontSize(10.5)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(this.palette().primary)
+                  .maxLines(1)
               }
               .padding({ left: 8, right: 8, top: 3, bottom: 3 })
               .borderRadius(50)
               .backgroundColor(this.palette().primarySoft)
             }
             .alignItems(VerticalAlign.Center)
-
-            Blank()
+            .layoutWeight(1)
 
             Row({ space: 6 }) {
               TopActionPill({
@@ -1129,6 +1233,7 @@ struct Index {
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
           .padding({ left: 16, right: 16, top: 10, bottom: 10 })
 
           Divider().strokeWidth(0.7).color(this.palette().divider)
@@ -1188,7 +1293,11 @@ struct Index {
               },
               onRefreshScan: () => {
                 this.sampleAllOnce();
-                this.showToast('已刷新周边 WiFi 列表与信道分析');
+                this.showToast(
+                  this.hasLocationPermission
+                    ? '已刷新周边 WiFi 列表与信道分析'
+                    : '已刷新当前连接信息；扫描周边 WiFi 需先授予位置权限'
+                );
               },
               onRequestPermission: () => {
                 this.requestLocationPermission();

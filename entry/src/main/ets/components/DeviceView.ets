@@ -125,11 +125,13 @@ export struct DeviceView {
 
           // Storage progress bar
           Column({ space: 6 }) {
-            Row() {
+            Row({ space: 8 }) {
               Text('机身存储（已用 / 全部）')
                 .fontSize(12)
                 .fontColor(this.palette().textSecondary)
-              Blank()
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1)
               Text(
                 `${this.device.hardware.storageUsedGb.toFixed(2)} / ${this.device.hardware.storageTotalGb.toFixed(2)} GB ` +
                 `(${Math.round(this.storageRatio() * 100)}%)`
@@ -137,6 +139,7 @@ export struct DeviceView {
                 .fontSize(11.5)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.palette().textPrimary)
+                .maxLines(1)
             }
             .width('100%')
 
@@ -182,9 +185,9 @@ export struct DeviceView {
 
         // Battery Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '电池', subtitle: '', darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             Text(`${this.device.battery.levelPercent.toFixed(0)}% · ${this.device.battery.status}`)
               .fontSize(11.5)
               .fontWeight(FontWeight.Bold)
@@ -192,8 +195,10 @@ export struct DeviceView {
               .padding({ left: 10, right: 10, top: 4, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(this.batteryBadgeBg())
+              .maxLines(1)
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Row({ space: 8 }) {
             FreshMetricTile({
@@ -241,9 +246,9 @@ export struct DeviceView {
 
         // System Card
         Column({ space: 8 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '系统', subtitle: '', darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             Text(`${this.device.system.distributionOSName} ${this.device.system.distributionOSVersion}`)
               .fontSize(11)
               .fontWeight(FontWeight.Bold)
@@ -251,8 +256,12 @@ export struct DeviceView {
               .padding({ left: 9, right: 9, top: 4, bottom: 4 })
               .borderRadius(8)
               .backgroundColor(this.palette().secondarySoft)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .constraintSize({ maxWidth: '64%' })
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Column() {
             FreshKvRow({ label: '发行系统', val: this.device.system.distributionOSName, darkMode: this.darkMode })

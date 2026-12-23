@@ -107,7 +107,7 @@ export class WifiCollector {
     }
   }
 
-  async collect(previous: WifiTabState): Promise<WifiTabState> {
+  async collect(previous: WifiTabState, canScanNearby: boolean = false): Promise<WifiTabState> {
     const now: number = Date.now();
     let wifiEnabled: boolean = false;
     try {
@@ -116,7 +116,7 @@ export class WifiCollector {
       wifiEnabled = false;
     }
 
-    const scanList: WifiAccessPoint[] = this.collectScanResults(wifiEnabled);
+    const scanList: WifiAccessPoint[] = this.collectScanResults(wifiEnabled, canScanNearby);
     const connected: ConnectedWifiInfo = await this.collectConnectedInfo(wifiEnabled, scanList);
 
     let nextHistory: WifiRssiSample[] = previous.history.slice();
@@ -136,8 +136,8 @@ export class WifiCollector {
     };
   }
 
-  private collectScanResults(wifiEnabled: boolean): WifiAccessPoint[] {
-    if (!wifiEnabled) {
+  private collectScanResults(wifiEnabled: boolean, canScanNearby: boolean): WifiAccessPoint[] {
+    if (!wifiEnabled || !canScanNearby) {
       return [];
     }
     try {

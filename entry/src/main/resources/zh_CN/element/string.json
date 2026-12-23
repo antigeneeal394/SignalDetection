@@ -14,11 +14,11 @@
     },
     {
       "name": "perm_approx_location_reason",
-      "value": "用于离线读取周边 WiFi 列表与粗略定位坐标，本应用不联网且不上传任何位置数据"
+      "value": "用于在本地扫描周边 WiFi 信道与热点列表，数据仅在手机本地展示，绝不上传"
     },
     {
       "name": "perm_location_reason",
-      "value": "用于离线获取 WGS-84 精确经纬度、GNSS 卫星星空图与 NMEA 报文，数据仅在本地展示"
+      "value": "用于在本地显示当前经纬度、海拔与北斗/GPS 卫星信号状态，数据仅在手机本地展示，绝不上传"
     }
   ]
 }

@@ -110,18 +110,25 @@ export struct LocationView {
               .fontSize(12)
               .fontColor(this.palette().primary)
               .layoutWeight(1)
-            Text('去授权')
-              .fontSize(12)
-              .fontWeight(FontWeight.Bold)
-              .fontColor(this.palette().onPrimary)
-              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-              .borderRadius(50)
-              .backgroundColor(this.palette().primary)
-              .onClick(() => {
-                this.onRequestPermission();
-              })
+            Row() {
+              Text('去授权')
+                .fontSize(12)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.palette().onPrimary)
+                .maxLines(1)
+            }
+            .constraintSize({ minHeight: 32 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+            .borderRadius(50)
+            .backgroundColor(this.palette().primary)
+            .onClick(() => {
+              this.onRequestPermission();
+            })
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
           .padding({ left: 14, right: 14, top: 10, bottom: 10 })
           .borderRadius(16)
           .backgroundColor(this.palette().primarySoft)
@@ -129,7 +136,7 @@ export struct LocationView {
 
         // Location Data Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({
               title: '定位数据',
               subtitle: this.location.fixTimestampMs !== null
@@ -137,7 +144,7 @@ export struct LocationView {
                 : '离线 GNSS 卫星直连（无需联网）',
               darkMode: this.darkMode
             })
-            Blank()
+              .layoutWeight(1)
             Row({ space: 6 }) {
               Text(this.location.coordinateType)
                 .fontSize(11)
@@ -146,22 +153,30 @@ export struct LocationView {
                 .padding({ left: 8, right: 8, top: 4, bottom: 4 })
                 .borderRadius(8)
                 .backgroundColor(this.palette().primarySoft)
+                .maxLines(1)
 
               if (this.location.latitude !== null && this.location.longitude !== null) {
-                Text('复制')
-                  .fontSize(11)
-                  .fontColor(this.palette().textSecondary)
-                  .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-                  .borderRadius(8)
-                  .backgroundColor(this.palette().subtleTile)
-                  .border({ width: 0.8, color: this.palette().border })
-                  .onClick(() => {
-                    this.onCopyCoordinates();
-                  })
+                Row() {
+                  Text('复制')
+                    .fontSize(11.5)
+                    .fontColor(this.palette().textSecondary)
+                    .maxLines(1)
+                }
+                .constraintSize({ minHeight: 32 })
+                .justifyContent(FlexAlign.Center)
+                .alignItems(VerticalAlign.Center)
+                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+                .borderRadius(8)
+                .backgroundColor(this.palette().subtleTile)
+                .border({ width: 0.8, color: this.palette().border })
+                .onClick(() => {
+                  this.onCopyCoordinates();
+                })
               }
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           if (!this.location.locationServiceEnabled) {
             Text('系统定位服务未开启，请在系统设置中打开位置信息开关以接收卫星信号。')
@@ -261,13 +276,13 @@ export struct LocationView {
 
         // Satellite Sky Plot Card
         Column({ space: 12 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({
               title: '卫星星空图',
               subtitle: '实心光圈为参与定位，空心为已捕获',
               darkMode: this.darkMode
             })
-            Blank()
+              .layoutWeight(1)
             Text(`${this.usedCount()} / ${this.location.satellites.length} 颗`)
               .fontSize(12)
               .fontWeight(FontWeight.Bold)
@@ -275,8 +290,10 @@ export struct LocationView {
               .padding({ left: 10, right: 10, top: 4, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(this.palette().primarySoft)
+              .maxLines(1)
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.constellationSummaries(), (item: ConstellationSummary) => {
@@ -312,33 +329,46 @@ export struct LocationView {
 
         // Satellite Detail List Card
         Column({ space: 10 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '卫星列表', subtitle: '', darkMode: this.darkMode })
-            Blank()
-            Row({ space: 5 }) {
-              Text('全部')
-                .fontSize(11)
-                .fontWeight(!this.usedOnlyFilter ? FontWeight.Bold : FontWeight.Medium)
-                .fontColor(!this.usedOnlyFilter ? this.palette().onPrimary : this.palette().textSecondary)
-                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-                .borderRadius(50)
-                .backgroundColor(!this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
-                .onClick(() => {
-                  this.onToggleUsedOnly(false);
-                })
-              Text('已使用')
-                .fontSize(11)
-                .fontWeight(this.usedOnlyFilter ? FontWeight.Bold : FontWeight.Medium)
-                .fontColor(this.usedOnlyFilter ? this.palette().onPrimary : this.palette().textSecondary)
-                .padding({ left: 10, right: 10, top: 4, bottom: 4 })
-                .borderRadius(50)
-                .backgroundColor(this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
-                .onClick(() => {
-                  this.onToggleUsedOnly(true);
-                })
+              .layoutWeight(1)
+            Row({ space: 6 }) {
+              Row() {
+                Text('全部')
+                  .fontSize(11.5)
+                  .fontWeight(!this.usedOnlyFilter ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(!this.usedOnlyFilter ? this.palette().onPrimary : this.palette().textSecondary)
+                  .maxLines(1)
+              }
+              .constraintSize({ minHeight: 32 })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+              .borderRadius(50)
+              .backgroundColor(!this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
+              .onClick(() => {
+                this.onToggleUsedOnly(false);
+              })
+              Row() {
+                Text('已使用')
+                  .fontSize(11.5)
+                  .fontWeight(this.usedOnlyFilter ? FontWeight.Bold : FontWeight.Medium)
+                  .fontColor(this.usedOnlyFilter ? this.palette().onPrimary : this.palette().textSecondary)
+                  .maxLines(1)
+              }
+              .constraintSize({ minHeight: 32 })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+              .borderRadius(50)
+              .backgroundColor(this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
+              .onClick(() => {
+                this.onToggleUsedOnly(true);
+              })
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           if (this.displayedSatellites().length === 0) {
             Text('室外开阔环境下可更快捕获多星座卫星信号')
@@ -351,11 +381,11 @@ export struct LocationView {
               .backgroundColor(this.palette().subtleTile)
           } else {
             Row() {
-              Text('类型/ID').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25)
-              Text('方位/高度').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.4).textAlign(TextAlign.Center)
-              Text('MHz').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.1).textAlign(TextAlign.Center)
-              Text('信噪比').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center)
-              Text('历/星/用').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End)
+              Text('类型/ID').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).maxLines(1)
+              Text('方位/高度').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.4).textAlign(TextAlign.Center).maxLines(1)
+              Text('MHz').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.1).textAlign(TextAlign.Center).maxLines(1)
+              Text('信噪比').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
+              Text('历/星/用').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End).maxLines(1)
             }
             .width('100%')
             .padding({ left: 8, right: 8, top: 7, bottom: 7 })
@@ -375,6 +405,8 @@ export struct LocationView {
                       .fontSize(12)
                       .fontWeight(FontWeight.Medium)
                       .fontColor(this.palette().textPrimary)
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
                   }
                   .layoutWeight(1.25)
 
@@ -382,12 +414,14 @@ export struct LocationView {
                     .fontSize(12)
                     .fontColor(this.palette().textSecondary)
                     .textAlign(TextAlign.Center)
+                    .maxLines(1)
                     .layoutWeight(1.4)
 
                   Text(sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-')
                     .fontSize(12)
                     .fontColor(this.palette().textSecondary)
                     .textAlign(TextAlign.Center)
+                    .maxLines(1)
                     .layoutWeight(1.1)
 
                   Text(sat.cn0DbHz.toFixed(1))
@@ -395,6 +429,7 @@ export struct LocationView {
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.snrColor(sat.cn0DbHz))
                     .textAlign(TextAlign.Center)
+                    .maxLines(1)
                     .layoutWeight(0.9)
 
                   Text(`${sat.hasAlmanac ? '✓' : '-'} ${sat.hasEphemeris ? '✓' : '-'} ${sat.usedInFix ? '✓' : '-'}`)
@@ -402,6 +437,7 @@ export struct LocationView {
                     .fontWeight(FontWeight.Bold)
                     .fontColor(sat.usedInFix ? this.palette().excellent : this.palette().textMuted)
                     .textAlign(TextAlign.End)
+                    .maxLines(1)
                     .layoutWeight(1.05)
                 }
                 .width('100%')

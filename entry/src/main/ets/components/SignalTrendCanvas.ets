@@ -164,6 +164,11 @@ export struct SignalTrendCanvas {
           this.isReady = true;
           this.draw();
         })
+        .onAreaChange((oldArea: Area, newArea: Area) => {
+          if (this.isReady && (oldArea.width !== newArea.width || oldArea.height !== newArea.height)) {
+            this.draw();
+          }
+        })
 
       Row() {
         Text('1分钟前').fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
