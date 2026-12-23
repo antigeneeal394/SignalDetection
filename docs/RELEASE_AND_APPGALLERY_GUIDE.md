@@ -162,11 +162,17 @@ Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
 - **应用图标**：上传仓库中的 `store_assets/app_icon_1024.png`（1024×1024 24位不透明 PNG）。
 - **应用截图**：上传第 2 节在 Mate 90 Pro 上截取的 3–5 张实机界面图。
 
-### 3. 隐私标签与权限说明
-- **隐私政策链接**：`https://antigeneeal394.github.io/SignalDetection/privacy_policy.html`
-- **隐私声明（数据收集）**：选择 **不收集用户数据 / 仅设备本地处理，不上传服务器**。
+### 3. 隐私声明与隐私标签（重点，防驳回）
+- **隐私声明（推荐方式）**：优先在 HarmonyOS 开发者中心启用 **「标准化隐私声明托管服务」**（在线勾选位置信息并生成官方托管链接，零 404 且审核更快）。
+  - 备用自建公开链接（已开启 GitHub Pages）：`https://antigeneeal394.github.io/SignalDetection/privacy_policy.html`
+- **隐私标签信息录入（⚠️ 必须与实际权限一致）**：
+  - 华为审核将应用本地读取位置权限判定为收集位置信息，**切勿勾选「否（未收集）」**。
+  - 应选择 **「是（收集数据）」**，在 **位置信息** 中勾选 **「其他大致位置信息」** 与 **「其他精确位置信息」**：
+    - 使用目的勾选：**应用功能**
+    - 是否关联用户身份：**否**
+    - 是否用于追踪：**否**
 - **权限申请理由（如审核页要求补充说明）**：
-  - `ohos.permission.APPROXIMATELY_LOCATION` / `ohos.permission.LOCATION`：仅在用户主动授权后，用于本地离线读取 GNSS 卫星星空图、经纬度坐标、NMEA 原始报文及扫描周边 WiFi 信道占用情况，数据不上传。
+  - `ohos.permission.APPROXIMATELY_LOCATION` / `ohos.permission.LOCATION`：仅在用户主动授权后，于设备本地离线读取大致位置信息与精确位置信息，用于展示 GNSS 卫星星空图、经纬度坐标、NMEA 原始报文及扫描周边 WiFi 信道占用情况，数据绝不上传。
 
 ### 4. 关于工信部 APP 备案（ICP 备案）说明
 - 根据工信部及华为应用市场规则，**纯本地运行、无需联网（未申请 `INTERNET` 权限且无后端域名/服务器）的单机工具应用无需办理工信部 APP 备案**。在 AGC 提交页面若遇到备案选项，按页面指引选择**“单机/无需联网应用”**（或提交纯离线无联网权限说明）即可。

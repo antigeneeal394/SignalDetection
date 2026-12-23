@@ -626,6 +626,8 @@ struct Index {
           .fontSize(18)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.palette().textPrimary)
+          .width('100%')
+          .padding({ right: 52 })
 
         // Refresh interval
         Column({ space: 8 }) {
@@ -767,8 +769,8 @@ struct Index {
 
   @Builder
   NmeaSheetBuilder() {
-    Column({ space: 12 }) {
-      Row() {
+    Scroll() {
+      Column({ space: 12 }) {
         Column({ space: 2 }) {
           Text('NMEA-0183 原始报文')
             .fontSize(17)
@@ -779,66 +781,73 @@ struct Index {
             .fontColor(this.palette().textMuted)
         }
         .alignItems(HorizontalAlign.Start)
+        .width('100%')
+        .padding({ right: 56 })
 
-        Blank()
-
-        Row({ space: 8 }) {
-          Text('复制')
+        if (this.locationState.nmeaLogs.length === 0) {
+          Text('暂未收到 NMEA 报文，请授予位置权限并在室外空旷处接收卫星信号。')
             .fontSize(12)
+            .fontColor(this.palette().textMuted)
+            .textAlign(TextAlign.Center)
+            .width('100%')
+            .padding({ top: 44, bottom: 44, left: 12, right: 12 })
+            .borderRadius(14)
+            .backgroundColor(this.palette().subtleTile)
+        } else {
+          Scroll() {
+            Column({ space: 6 }) {
+              ForEach(this.locationState.nmeaLogs.slice().reverse(), (entry: NmeaEntry, idx: number) => {
+                Text(entry.sentence)
+                  .fontSize(11)
+                  .fontFamily('monospace')
+                  .fontColor(this.palette().textPrimary)
+                  .width('100%')
+              }, (entry: NmeaEntry, idx: number) => `nmea_${idx}_${entry.timestampMs}`)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
+          }
+          .width('100%')
+          .height(240)
+          .padding(12)
+          .borderRadius(14)
+          .backgroundColor(this.palette().subtleTile)
+          .border({ width: 0.8, color: this.palette().border })
+        }
+
+        Row({ space: 10 }) {
+          Button('复制全部报文')
+            .layoutWeight(1)
+            .height(40)
+            .fontSize(13)
             .fontWeight(FontWeight.Bold)
-            .fontColor(this.palette().primary)
-            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-            .borderRadius(50)
-            .backgroundColor(this.palette().primarySoft)
+            .fontColor(this.palette().onPrimary)
+            .backgroundColor(this.palette().primary)
+            .borderRadius(12)
             .onClick(() => {
               this.handleCopyNmea();
             })
-          Text('清空')
-            .fontSize(12)
+
+          Button('清空缓存')
+            .layoutWeight(1)
+            .height(40)
+            .fontSize(13)
             .fontColor(this.palette().textSecondary)
-            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-            .borderRadius(50)
             .backgroundColor(this.palette().subtleTile)
+            .border({ width: 1, color: this.palette().border })
+            .borderRadius(12)
             .onClick(() => {
               this.handleClearNmea();
             })
         }
-      }
-      .width('100%')
-
-      if (this.locationState.nmeaLogs.length === 0) {
-        Text('暂未收到 NMEA 报文，请授予位置权限并在室外空旷处接收卫星信号。')
-          .fontSize(12)
-          .fontColor(this.palette().textMuted)
-          .textAlign(TextAlign.Center)
-          .width('100%')
-          .padding({ top: 48, bottom: 48 })
-          .borderRadius(14)
-          .backgroundColor(this.palette().subtleTile)
-      } else {
-        Scroll() {
-          Column({ space: 6 }) {
-            ForEach(this.locationState.nmeaLogs.slice().reverse(), (entry: NmeaEntry, idx: number) => {
-              Text(entry.sentence)
-                .fontSize(11)
-                .fontFamily('monospace')
-                .fontColor(this.palette().textPrimary)
-                .width('100%')
-            }, (entry: NmeaEntry, idx: number) => `nmea_${idx}_${entry.timestampMs}`)
-          }
-          .alignItems(HorizontalAlign.Start)
-          .width('100%')
-        }
         .width('100%')
-        .height(340)
-        .padding(12)
-        .borderRadius(14)
-        .backgroundColor(this.palette().subtleTile)
-        .border({ width: 0.8, color: this.palette().border })
       }
+      .alignItems(HorizontalAlign.Start)
+      .width('100%')
+      .padding({ left: 18, right: 18, top: 8, bottom: 24 })
     }
+    .scrollBar(BarState.Off)
     .width('100%')
-    .padding({ left: 18, right: 18, top: 8, bottom: 24 })
   }
 
   @Builder
@@ -972,7 +981,7 @@ struct Index {
               .borderRadius(12)
               .backgroundColor(this.palette().subtleTile)
 
-            Text('2. 系统权限使用说明\n• 移动网络与 WiFi 信息（GET_NETWORK_INFO / GET_WIFI_INFO）：用于读取双卡制式、信号强度 dBm 及已连接 WiFi 的频率、速率与局域网信息。\n• 位置权限（APPROXIMATELY_LOCATION / LOCATION，按需可选）：仅在您主动授权后用于离线读取 GNSS 卫星星空图、NMEA 报文及周边 WiFi 信道分布。拒绝位置权限仍可正常查看蜂窝与设备硬件信息。')
+            Text('2. 本地信息与系统权限说明\n• 移动网络与 WiFi 信息（GET_NETWORK_INFO / GET_WIFI_INFO）：用于本地读取双卡制式、信号强度 dBm 及已连接 WiFi 的频率、速率与局域网信息。\n• 位置信息权限（APPROXIMATELY_LOCATION / LOCATION，按需可选）：仅在您主动授权后，于设备本地读取大致位置信息与精确位置信息，用于展示 GNSS 卫星星空图、经纬度、NMEA 报文及周边 WiFi 信道分布，不关联个人身份、不用于追踪且绝不上传。拒绝位置权限仍可正常查看蜂窝与设备硬件信息。')
               .fontSize(12)
               .lineHeight(18)
               .fontColor(this.palette().textPrimary)
