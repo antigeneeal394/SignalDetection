@@ -197,7 +197,6 @@ export class DeviceInfoCollector {
         osReleaseType: deviceInfo.osReleaseType || '-',
         securityPatchTag: deviceInfo.securityPatchTag || '-',
         bootloaderVersion: deviceInfo.bootloaderVersion || '-',
-        versionId: deviceInfo.versionId || '-',
         buildType: deviceInfo.buildType || '-'
       };
     } catch (_err) {
@@ -210,7 +209,6 @@ export class DeviceInfoCollector {
         osReleaseType: '-',
         securityPatchTag: '-',
         bootloaderVersion: '-',
-        versionId: '-',
         buildType: '-'
       };
     }

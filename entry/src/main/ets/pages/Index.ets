@@ -206,7 +206,6 @@ struct Index {
       PersistentStorage.persistProp<boolean>('pref_privacyAccepted', false);
       PersistentStorage.persistProp<number>('pref_refreshIntervalSec', 2);
       PersistentStorage.persistProp<string>('pref_themeMode', 'system');
-      PersistentStorage.persistProp<boolean>('pref_darkMode', false);
       PersistentStorage.persistProp<boolean>('pref_privacyMaskEnabled', false);
       PersistentStorage.persistProp<boolean>('pref_keepScreenOn', false);
 
@@ -554,7 +553,6 @@ struct Index {
     };
     try {
       AppStorage.setOrCreate<number>('pref_refreshIntervalSec', refreshSec);
-      AppStorage.setOrCreate<boolean>('pref_darkMode', darkMode);
       AppStorage.setOrCreate<string>('pref_themeMode', this.themeMode);
       AppStorage.setOrCreate<boolean>('pref_privacyMaskEnabled', privacy);
       AppStorage.setOrCreate<boolean>('pref_keepScreenOn', keepOn);
@@ -602,8 +600,8 @@ struct Index {
     this.showToast(`外观模式已切换为：${this.themeModeLabel(mode)}`);
   }
 
-  private toggleDarkMode(target?: boolean): void {
-    const next: boolean = target !== undefined ? target : !this.settings.darkMode;
+  private toggleDarkMode(): void {
+    const next: boolean = !this.settings.darkMode;
     this.themeMode = next ? 'dark' : 'light';
     this.applyAppColorMode(this.themeMode);
     this.updateSettings(

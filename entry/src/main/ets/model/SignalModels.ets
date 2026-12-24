@@ -56,7 +56,6 @@ export interface ServingCellInfo {
   pci: number | null;
   tac: number | null;
   ci: string;
-  enbId: string;
   bandwidthMhz: string;
   rsrp: number | null;
   rsrq: number | null;
@@ -83,7 +82,6 @@ export interface SimSlotState {
   carrierName: string;
   mcc: string;
   mnc: string;
-  countryIso: string;
   isRoaming: boolean;
   isDefaultData: boolean;
   regStateLabel: string;
@@ -98,8 +96,6 @@ export interface ConnectedWifiInfo {
   bssid: string;
   rssi: number | null;
   linkSpeedMbps: number | null;
-  txLinkSpeedMbps: number | null;
-  rxLinkSpeedMbps: number | null;
   frequencyMhz: number | null;
   channel: number | null;
   bandwidthMhz: number | null;
@@ -120,7 +116,6 @@ export interface WifiAccessPoint {
   rssi: number;
   frequencyMhz: number;
   channel: number;
-  centerChannel: number;
   bandwidthMhz: number;
   wifiStandard: number;
   band: WifiBandFilter;
@@ -144,7 +139,6 @@ export interface WifiTabState {
   connected: ConnectedWifiInfo;
   history: WifiRssiSample[];
   scanResults: WifiAccessPoint[];
-  lastScanTimeMs: number;
 }
 
 export interface SatelliteInfo {
@@ -219,7 +213,6 @@ export interface SystemInfoData {
   osReleaseType: string;
   securityPatchTag: string;
   bootloaderVersion: string;
-  versionId: string;
   buildType: string;
 }
 
@@ -246,7 +239,6 @@ export function createEmptyServingCell(): ServingCellInfo {
     pci: null,
     tac: null,
     ci: '-',
-    enbId: '-',
     bandwidthMhz: '-',
     rsrp: null,
     rsrq: null,
@@ -265,7 +257,6 @@ export function createEmptySimSlot(slotIndex: number): SimSlotState {
     carrierName: '未插卡',
     mcc: '-',
     mnc: '-',
-    countryIso: '-',
     isRoaming: false,
     isDefaultData: false,
     regStateLabel: '未注册',
@@ -284,8 +275,6 @@ export function createEmptyWifiState(): WifiTabState {
       bssid: '-',
       rssi: null,
       linkSpeedMbps: null,
-      txLinkSpeedMbps: null,
-      rxLinkSpeedMbps: null,
       frequencyMhz: null,
       channel: null,
       bandwidthMhz: null,
@@ -300,8 +289,7 @@ export function createEmptyWifiState(): WifiTabState {
       subnetMask: '-'
     },
     history: [],
-    scanResults: [],
-    lastScanTimeMs: 0
+    scanResults: []
   };
 }
 
@@ -362,7 +350,6 @@ export function createEmptyDeviceState(): DeviceTabState {
       osReleaseType: '-',
       securityPatchTag: '-',
       bootloaderVersion: '-',
-      versionId: '-',
       buildType: '-'
     }
   };

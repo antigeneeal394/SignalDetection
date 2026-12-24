@@ -2,6 +2,7 @@ import { wifiManager } from '@kit.ConnectivityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import {
   ConnectedWifiInfo,
+  createEmptyWifiState,
   WifiAccessPoint,
   WifiBandFilter,
   WifiRssiSample,
@@ -131,8 +132,7 @@ export class WifiCollector {
       wifiEnabled: wifiEnabled,
       connected: connected,
       history: nextHistory,
-      scanResults: scanList,
-      lastScanTimeMs: scanList.length > 0 ? now : previous.lastScanTimeMs
+      scanResults: scanList
     };
   }
 
@@ -150,8 +150,6 @@ export class WifiCollector {
         if (ch === null) {
           continue;
         }
-        const centerFreq: number = item.centerFrequency0 > 0 ? item.centerFrequency0 : freq;
-        const centerCh: number = SignalConverters.wifiFrequencyToChannel(centerFreq) ?? ch;
         const bwMhz: number = WifiCollector.mapChannelWidthMhz(Number(item.channelWidth));
         const band: WifiBandFilter = SignalConverters.wifiFrequencyToBand(freq);
         const stdInt: number = WifiCollector.mapCategoryToStandard(Number(item.supportedWifiCategory), freq);
@@ -161,7 +159,6 @@ export class WifiCollector {
           rssi: item.rssi,
           frequencyMhz: freq,
           channel: ch,
-          centerChannel: centerCh,
           bandwidthMhz: bwMhz,
           wifiStandard: stdInt,
           band: band,
@@ -185,27 +182,9 @@ export class WifiCollector {
       brand = 'HarmonyOS';
     }
 
-    const empty: ConnectedWifiInfo = {
-      isConnected: false,
-      ssid: wifiEnabled ? '未连接 WiFi' : 'WiFi 已关闭',
-      bssid: '-',
-      rssi: null,
-      linkSpeedMbps: null,
-      txLinkSpeedMbps: null,
-      rxLinkSpeedMbps: null,
-      frequencyMhz: null,
-      channel: null,
-      bandwidthMhz: null,
-      wifiStandard: 0,
-      wifiStandardName: '-',
-      securityType: '-',
-      deviceName: brand,
-      ipv4Address: '-',
-      ipv6Address: '-',
-      gatewayIp: '-',
-      dnsServers: '-',
-      subnetMask: '-'
-    };
+    const empty: ConnectedWifiInfo = createEmptyWifiState().connected;
+    empty.ssid = wifiEnabled ? '未连接 WiFi' : 'WiFi 已关闭';
+    empty.deviceName = brand;
 
     if (!wifiEnabled) {
       return empty;
@@ -276,8 +255,6 @@ export class WifiCollector {
         bssid: linked.bssid && linked.bssid.length > 0 ? linked.bssid : '-',
         rssi: linked.rssi,
         linkSpeedMbps: linked.linkSpeed > 0 ? linked.linkSpeed : null,
-        txLinkSpeedMbps: linked.linkSpeed > 0 ? linked.linkSpeed : null,
-        rxLinkSpeedMbps: linked.rxLinkSpeed > 0 ? linked.rxLinkSpeed : null,
         frequencyMhz: freq,
         channel: ch,
         bandwidthMhz: bwMhz,

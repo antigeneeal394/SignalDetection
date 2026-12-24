@@ -143,7 +143,6 @@ export class CellularCollector {
 
     let carrierName: string = `卡槽 ${slotIndex + 1}`;
     let plmn: string = '';
-    let countryIso: string = '-';
     let isRoaming: boolean = false;
     let regStateLabel: string = '正常服务';
     let dataNetType: string = '-';
@@ -166,15 +165,6 @@ export class CellularCollector {
       plmn = await sim.getSimOperatorNumeric(slotIndex);
     } catch (_err) {
       plmn = '';
-    }
-
-    try {
-      const iso: string = await sim.getISOCountryCodeForSim(slotIndex);
-      if (iso.trim().length > 0) {
-        countryIso = iso.toUpperCase();
-      }
-    } catch (_err) {
-      countryIso = '-';
     }
 
     try {
@@ -245,7 +235,6 @@ export class CellularCollector {
       carrierName: carrierName,
       mcc: mcc,
       mnc: mnc,
-      countryIso: countryIso,
       isRoaming: isRoaming,
       isDefaultData: slotIndex === defaultDataSlot,
       regStateLabel: regStateLabel,

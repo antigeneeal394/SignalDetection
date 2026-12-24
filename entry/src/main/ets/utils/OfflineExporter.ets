@@ -49,8 +49,11 @@ export class OfflineExporter {
       const fileName: string = OfflineExporter.buildFileName();
       const filePath: string = `${filesDir}/${fileName}`;
       const f: fileIo.File = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
-      fileIo.writeSync(f.fd, text);
-      fileIo.closeSync(f.fd);
+      try {
+        fileIo.writeSync(f.fd, text);
+      } finally {
+        fileIo.closeSync(f.fd);
+      }
       return { success: true, message: `已保存至应用目录: ${fileName}` };
     } catch (_err) {
       return { success: false, message: '保存本地文件失败' };
@@ -69,8 +72,11 @@ export class OfflineExporter {
       }
       const targetUri: string = uris[0];
       const f: fileIo.File = fileIo.openSync(targetUri, fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
-      fileIo.writeSync(f.fd, text);
-      fileIo.closeSync(f.fd);
+      try {
+        fileIo.writeSync(f.fd, text);
+      } finally {
+        fileIo.closeSync(f.fd);
+      }
       return { success: true, message: '离线检测报告 TXT 保存成功' };
     } catch (_err) {
       const fallback: ExportResult = OfflineExporter.saveToSandbox(context.filesDir, text);

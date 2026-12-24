@@ -1,5 +1,4 @@
 import {
-  GnssConstellation,
   SignalQuality,
   WifiAccessPoint,
   WifiApGroup,
@@ -28,41 +27,6 @@ export class SignalConverters {
       default:
         return '未知';
     }
-  }
-
-  static lteEarfcnToBand(earfcn: number | null): string {
-    if (earfcn === null || earfcn < 0) {
-      return '-';
-    }
-    if (earfcn <= 599) return 'B1';
-    if (earfcn <= 1199) return 'B2';
-    if (earfcn <= 1949) return 'B3';
-    if (earfcn <= 2399) return 'B4';
-    if (earfcn <= 2649) return 'B5';
-    if (earfcn >= 2750 && earfcn <= 3449) return 'B7';
-    if (earfcn >= 3450 && earfcn <= 3799) return 'B8';
-    if (earfcn >= 9210 && earfcn <= 9659) return 'B28';
-    if (earfcn >= 37750 && earfcn <= 38249) return 'B38';
-    if (earfcn >= 38250 && earfcn <= 38649) return 'B39';
-    if (earfcn >= 38650 && earfcn <= 39649) return 'B40';
-    if (earfcn >= 39650 && earfcn <= 41589) return 'B41';
-    return 'LTE';
-  }
-
-  static nrArfcnToBand(nrarfcn: number | null): string {
-    if (nrarfcn === null || nrarfcn < 0) {
-      return '-';
-    }
-    if (nrarfcn >= 422000 && nrarfcn <= 434000) return 'N1';
-    if (nrarfcn >= 361000 && nrarfcn <= 376000) return 'N3';
-    if (nrarfcn >= 173800 && nrarfcn <= 178800) return 'N5';
-    if (nrarfcn >= 185000 && nrarfcn <= 192000) return 'N8';
-    if (nrarfcn >= 151600 && nrarfcn <= 160600) return 'N28';
-    if (nrarfcn >= 499200 && nrarfcn <= 537999) return 'N41';
-    if (nrarfcn >= 620000 && nrarfcn <= 653333) return 'N78';
-    if (nrarfcn >= 693334 && nrarfcn <= 733333) return 'N79';
-    if (nrarfcn >= 620000 && nrarfcn <= 680000) return 'N77';
-    return 'NR';
   }
 
   static wifiFrequencyToChannel(freqMhz: number | null): number | null {
@@ -308,9 +272,5 @@ export class SignalConverters {
     const mo: string = (d.getMonth() + 1).toString().padStart(2, '0');
     const dd: string = d.getDate().toString().padStart(2, '0');
     return `${yyyy}-${mo}-${dd} ${SignalConverters.formatTimeHms(timestampMs)}`;
-  }
-
-  static constellationShort(c: GnssConstellation): string {
-    return c.toString();
   }
 }

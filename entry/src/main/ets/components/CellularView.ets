@@ -1,5 +1,6 @@
 import {
   CellularMetricType,
+  createEmptySimSlot,
   NeighborCellInfo,
   SignalQuality,
   SimSlotState
@@ -80,37 +81,7 @@ export struct CellularView {
     if (this.simSlots.length > 0) {
       return this.simSlots[0];
     }
-    return {
-      slotIndex: 0,
-      hasSim: false,
-      carrierName: '未插卡',
-      mcc: '-',
-      mnc: '-',
-      countryIso: '-',
-      isRoaming: false,
-      isDefaultData: false,
-      regStateLabel: '未注册',
-      servingCell: {
-        dataNetworkType: '-',
-        cellType: '-',
-        band: '-',
-        arfcn: null,
-        pci: null,
-        tac: null,
-        ci: '-',
-        enbId: '-',
-        bandwidthMhz: '-',
-        rsrp: null,
-        rsrq: null,
-        sinr: null,
-        signalLevel: 0,
-        nsaStatus: '-',
-        isCaActive: false,
-        apiRestrictedHint: false
-      },
-      neighborCells: [],
-      history: []
-    };
+    return createEmptySimSlot(0);
   }
 
   private chartSeries(): number[] {
@@ -540,6 +511,10 @@ export struct CellularView {
 
             ForEach(this.currentSlot().neighborCells, (nc: NeighborCellInfo, idx: number) => {
               Column() {
+                if (idx > 0) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+
                 Row() {
                   Text(nc.band).fontSize(12).fontWeight(FontWeight.Bold).fontColor(this.palette().primary).layoutWeight(1.05).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
                   Text(nc.arfcn !== null ? `${nc.arfcn}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -562,10 +537,6 @@ export struct CellularView {
                 }
                 .width('100%')
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })
-
-                if (idx < this.currentSlot().neighborCells.length - 1) {
-                  Divider().strokeWidth(0.6).color(this.palette().divider)
-                }
               }
             }, (nc: NeighborCellInfo, idx: number) => `nc_${idx}_${nc.band}_${nc.pci}`)
           }
@@ -576,7 +547,7 @@ export struct CellularView {
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
 
-        // Offline Export Bar (matching Screenshot 4 bottom export button)
+        // Offline Export Bar
         Row({ space: 10 }) {
           Button('当前状态导出（离线文本）')
             .layoutWeight(1)

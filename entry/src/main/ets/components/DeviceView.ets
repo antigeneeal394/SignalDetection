@@ -1,51 +1,10 @@
-import { DeviceTabState } from '../model/SignalModels';
+import { createEmptyDeviceState, DeviceTabState } from '../model/SignalModels';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { FreshKvRow, FreshMetricTile, FreshSectionTitle } from './FreshComponents';
 
 @Component
 export struct DeviceView {
-  @Prop device: DeviceTabState = {
-    hardware: {
-      brand: '-',
-      manufacture: '-',
-      marketName: '-',
-      model: '-',
-      hardwareModel: '-',
-      abiList: '-',
-      displayVersion: '-',
-      productSeries: '-',
-      softwareModel: '-',
-      deviceType: '-',
-      screenSizeInches: '-',
-      screenResolution: '-',
-      screenDensityDpi: '-',
-      maxRefreshRateHz: '-',
-      storageUsedGb: 0,
-      storageTotalGb: 0
-    },
-    battery: {
-      status: '-',
-      technology: '-',
-      health: '-',
-      powerSource: '-',
-      levelPercent: 0,
-      voltageVolts: 0,
-      temperatureCelsius: 0,
-      nowCurrentMa: '-'
-    },
-    system: {
-      distributionOSName: 'HarmonyOS',
-      distributionOSVersion: '-',
-      osFullName: '-',
-      sdkApiVersion: 0,
-      firstApiVersion: 0,
-      osReleaseType: '-',
-      securityPatchTag: '-',
-      bootloaderVersion: '-',
-      versionId: '-',
-      buildType: '-'
-    }
-  };
+  @Prop device: DeviceTabState = createEmptyDeviceState();
   @Prop darkMode: boolean = false;
 
   private palette(): FreshPalette {

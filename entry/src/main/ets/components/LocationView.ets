@@ -1,4 +1,5 @@
 import {
+  createEmptyLocationState,
   GnssConstellation,
   LocationTabState,
   SatelliteInfo
@@ -16,21 +17,7 @@ interface ConstellationSummary {
 
 @Component
 export struct LocationView {
-  @Prop location: LocationTabState = {
-    coordinateType: 'WGS-84',
-    longitude: null,
-    latitude: null,
-    provider: 'GNSS',
-    accuracyMeters: null,
-    altitudeMeters: null,
-    bearingDeg: null,
-    speedMps: null,
-    gnssHardware: 'HarmonyOS GNSS',
-    fixTimestampMs: null,
-    locationServiceEnabled: true,
-    satellites: [],
-    nmeaLogs: []
-  };
+  @Prop location: LocationTabState = createEmptyLocationState();
   @Prop usedOnlyFilter: boolean = false;
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
@@ -394,6 +381,10 @@ export struct LocationView {
 
             ForEach(this.displayedSatellites(), (sat: SatelliteInfo, idx: number) => {
               Column() {
+                if (idx > 0) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+
                 Row() {
                   Row({ space: 5 }) {
                     Column()
@@ -443,10 +434,6 @@ export struct LocationView {
                 .width('100%')
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })
                 .alignItems(VerticalAlign.Center)
-
-                if (idx < this.displayedSatellites().length - 1) {
-                  Divider().strokeWidth(0.6).color(this.palette().divider)
-                }
               }
             }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}`)
           }

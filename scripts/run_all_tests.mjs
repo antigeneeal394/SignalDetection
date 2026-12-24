@@ -300,43 +300,9 @@ try {
   const { FreshTheme, LIGHT_PALETTE, DARK_PALETTE, CHANNEL_CURVE_COLORS } = themeMod;
 
   // =========================================================================
-  // Suite 1: Cellular RF & Signal Grading
+  // Suite 1: Cellular Signal Grading & Carrier Recognition
   // =========================================================================
-  suite('Suite 1: Cellular RF Conversion & Signal Grading', () => {
-    test('LTE EARFCN maps accurately to Chinese & global bands', () => {
-      assert.equal(SignalConverters.lteEarfcnToBand(null), '-');
-      assert.equal(SignalConverters.lteEarfcnToBand(-1), '-');
-      assert.equal(SignalConverters.lteEarfcnToBand(0), 'B1');
-      assert.equal(SignalConverters.lteEarfcnToBand(599), 'B1');
-      assert.equal(SignalConverters.lteEarfcnToBand(600), 'B2');
-      assert.equal(SignalConverters.lteEarfcnToBand(1300), 'B3');
-      assert.equal(SignalConverters.lteEarfcnToBand(2000), 'B4');
-      assert.equal(SignalConverters.lteEarfcnToBand(2452), 'B5');
-      assert.equal(SignalConverters.lteEarfcnToBand(3100), 'B7');
-      assert.equal(SignalConverters.lteEarfcnToBand(3685), 'B8');
-      assert.equal(SignalConverters.lteEarfcnToBand(9400), 'B28');
-      assert.equal(SignalConverters.lteEarfcnToBand(38000), 'B38');
-      assert.equal(SignalConverters.lteEarfcnToBand(38400), 'B39');
-      assert.equal(SignalConverters.lteEarfcnToBand(38950), 'B40');
-      assert.equal(SignalConverters.lteEarfcnToBand(40620), 'B41');
-      assert.equal(SignalConverters.lteEarfcnToBand(55000), 'LTE');
-    });
-
-    test('5G NR ARFCN maps accurately to N1/N3/N5/N8/N28/N41/N78/N79/N77', () => {
-      assert.equal(SignalConverters.nrArfcnToBand(null), '-');
-      assert.equal(SignalConverters.nrArfcnToBand(-5), '-');
-      assert.equal(SignalConverters.nrArfcnToBand(428000), 'N1');
-      assert.equal(SignalConverters.nrArfcnToBand(368000), 'N3');
-      assert.equal(SignalConverters.nrArfcnToBand(175000), 'N5');
-      assert.equal(SignalConverters.nrArfcnToBand(188000), 'N8');
-      assert.equal(SignalConverters.nrArfcnToBand(154570), 'N28');
-      assert.equal(SignalConverters.nrArfcnToBand(504990), 'N41');
-      assert.equal(SignalConverters.nrArfcnToBand(633984), 'N78');
-      assert.equal(SignalConverters.nrArfcnToBand(720000), 'N79');
-      assert.equal(SignalConverters.nrArfcnToBand(665000), 'N77');
-      assert.equal(SignalConverters.nrArfcnToBand(950000), 'NR');
-    });
-
+  suite('Suite 1: Cellular Signal Grading & Carrier Recognition', () => {
     test('RSRP, RSRQ, SINR, and WiFi RSSI grading & boundaries', () => {
       assert.equal(SignalConverters.gradeRsrp(-85), SignalQuality.EXCELLENT);
       assert.equal(SignalConverters.gradeRsrp(-86), SignalQuality.GOOD);
@@ -433,7 +399,6 @@ try {
         rssi,
         frequencyMhz: 2407 + ch * 5,
         channel: ch,
-        centerChannel: ch,
         bandwidthMhz: 20,
         wifiStandard: 6,
         band,
@@ -470,9 +435,9 @@ try {
 
     test('groupWifiAccessPoints clusters mesh SSIDs, sorts by RSSI, and handles hidden SSIDs', () => {
       const aps = [
-        { ssid: 'MeshNet', bssid: '11:22:33:44:55:02', rssi: -68, frequencyMhz: 5180, channel: 36, centerChannel: 42, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
-        { ssid: 'MeshNet', bssid: '11:22:33:44:55:01', rssi: -52, frequencyMhz: 5180, channel: 36, centerChannel: 42, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
-        { ssid: '   ', bssid: 'aa:bb:cc:dd:ee:ff', rssi: -45, frequencyMhz: 2462, channel: 11, centerChannel: 11, bandwidthMhz: 20, wifiStandard: 4, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' }
+        { ssid: 'MeshNet', bssid: '11:22:33:44:55:02', rssi: -68, frequencyMhz: 5180, channel: 36, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
+        { ssid: 'MeshNet', bssid: '11:22:33:44:55:01', rssi: -52, frequencyMhz: 5180, channel: 36, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
+        { ssid: '   ', bssid: 'aa:bb:cc:dd:ee:ff', rssi: -45, frequencyMhz: 2462, channel: 11, bandwidthMhz: 20, wifiStandard: 4, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' }
       ];
 
       const unmasked = SignalConverters.groupWifiAccessPoints(aps, false);
@@ -527,7 +492,6 @@ try {
       const ts = new Date(2026, 11, 18, 9, 5, 7).getTime();
       assert.equal(SignalConverters.formatTimeHms(ts), '09:05:07');
       assert.equal(SignalConverters.formatDateTime(ts), '2026-12-18 09:05:07');
-      assert.equal(SignalConverters.constellationShort(GnssConstellation.BEIDOU), 'BDS');
     });
   });
 
@@ -630,7 +594,6 @@ try {
           rssi: -58,
           frequencyMhz: 5180,
           channel: 36,
-          centerChannel: 42,
           bandwidthMhz: 80,
           wifiStandard: 6,
           band: WifiBandFilter.BAND_5G,
@@ -925,6 +888,11 @@ try {
       assert.ok(abilitySrc.includes("on('environment'"), 'EntryAbility must subscribe to system environment updates');
       assert.ok(abilitySrc.includes("off('environment'"), 'EntryAbility must unregister environment listener in onDestroy');
       assert.ok(abilitySrc.includes("AppStorage.setOrCreate<boolean>('systemDarkMode'"), 'EntryAbility must publish systemDarkMode');
+      assert.ok(abilitySrc.includes("config.colorMode !== undefined"), 'EntryAbility must ignore undefined colorMode updates');
+      assert.ok(abilitySrc.includes("AppStorage.delete('mainWindow')"), 'EntryAbility must release mainWindow reference on destroy');
+
+      const exporterSrc = fs.readFileSync(path.join(REPO_ROOT, 'entry/src/main/ets/utils/OfflineExporter.ets'), 'utf8');
+      assert.ok((exporterSrc.match(/finally\s*\{\s*fileIo\.closeSync\(f\.fd\);/g) || []).length === 2, 'OfflineExporter must close file descriptors in finally blocks');
 
       const darkColorPath = path.join(REPO_ROOT, 'entry/src/main/resources/dark/element/color.json');
       assert.ok(fs.existsSync(darkColorPath), 'Dark mode start_window_background resource must exist');
@@ -946,6 +914,7 @@ try {
         'Index must pass hasLocationPermission into WifiCollector.collect'
       );
       assert.ok(indexSrc.includes("PersistentStorage.persistProp<string>('pref_themeMode', 'system')"));
+      assert.ok(!indexSrc.includes('pref_darkMode'), 'Redundant pref_darkMode key must stay removed');
       assert.ok(indexSrc.includes("@StorageProp('systemDarkMode')"));
       assert.ok(indexSrc.includes('withdrawPrivacyConsentAndExit()'), 'Index must support in-app privacy consent withdrawal');
       assert.ok(indexSrc.includes('.setColorMode('), 'Index must sync ApplicationContext colorMode for system sheets/controls');

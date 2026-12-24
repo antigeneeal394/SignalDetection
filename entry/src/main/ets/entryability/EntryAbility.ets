@@ -16,8 +16,10 @@ export default class EntryAbility extends UIAbility {
       AppStorage.setOrCreate<boolean>('systemDarkMode', initDark);
       const envCallback: EnvironmentCallback = {
         onConfigurationUpdated(config: Configuration): void {
-          const nextDark: boolean = config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-          AppStorage.setOrCreate<boolean>('systemDarkMode', nextDark);
+          if (config.colorMode !== undefined && config.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
+            const nextDark: boolean = config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+            AppStorage.setOrCreate<boolean>('systemDarkMode', nextDark);
+          }
         },
         onMemoryLevel(_level: AbilityConstant.MemoryLevel): void {
           // No-op
@@ -75,6 +77,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    AppStorage.delete('mainWindow');
     hilog.info(DOMAIN, TAG, 'EntryAbility onWindowStageDestroy');
   }
 

@@ -1,4 +1,5 @@
 import {
+  createEmptyWifiState,
   WifiAccessPoint,
   WifiApGroup,
   WifiBandFilter,
@@ -78,33 +79,7 @@ struct WifiStandardBadge {
 
 @Component
 export struct WifiView {
-  @Prop wifi: WifiTabState = {
-    wifiEnabled: false,
-    connected: {
-      isConnected: false,
-      ssid: '未连接 WiFi',
-      bssid: '-',
-      rssi: null,
-      linkSpeedMbps: null,
-      txLinkSpeedMbps: null,
-      rxLinkSpeedMbps: null,
-      frequencyMhz: null,
-      channel: null,
-      bandwidthMhz: null,
-      wifiStandard: 0,
-      wifiStandardName: '-',
-      securityType: '-',
-      deviceName: 'HarmonyOS',
-      ipv4Address: '-',
-      ipv6Address: '-',
-      gatewayIp: '-',
-      dnsServers: '-',
-      subnetMask: '-'
-    },
-    history: [],
-    scanResults: [],
-    lastScanTimeMs: 0
-  };
+  @Prop wifi: WifiTabState = createEmptyWifiState();
   @Prop bandFilter: WifiBandFilter = WifiBandFilter.ALL;
   @Prop listMode: WifiListMode = WifiListMode.AP;
   @Prop privacyMask: boolean = false;
@@ -526,6 +501,10 @@ export struct WifiView {
           } else {
             ForEach(this.groupedAps(), (grp: WifiApGroup, gIdx: number) => {
               Column({ space: 6 }) {
+                if (gIdx > 0) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+
                 Row({ space: 10 }) {
                   WifiStandardBadge({ std: grp.primaryAp.wifiStandard, darkMode: this.darkMode })
                   Column({ space: 2 }) {
@@ -603,10 +582,6 @@ export struct WifiView {
                   .padding({ left: 10, right: 10, top: 7, bottom: 7 })
                   .borderRadius(10)
                   .backgroundColor(this.palette().subtleTile)
-                }
-
-                if (gIdx < this.groupedAps().length - 1) {
-                  Divider().strokeWidth(0.6).color(this.palette().divider)
                 }
               }
               .width('100%')
