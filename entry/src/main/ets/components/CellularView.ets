@@ -200,9 +200,9 @@ export struct CellularView {
 
         // Operator Hero Card
         Column({ space: 14 }) {
-          Row() {
+          Row({ space: 8 }) {
             FreshSectionTitle({ title: '网络运营商', subtitle: '', darkMode: this.darkMode })
-            Blank()
+              .layoutWeight(1)
             if (this.currentSlot().hasSim) {
               Row({ space: 5 }) {
                 Column()
@@ -214,6 +214,7 @@ export struct CellularView {
                   .fontSize(11)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeRsrp(this.currentSlot().servingCell.rsrp)))
+                  .maxLines(1)
               }
               .padding({ left: 9, right: 9, top: 4, bottom: 4 })
               .borderRadius(50)
@@ -221,6 +222,7 @@ export struct CellularView {
             }
           }
           .width('100%')
+          .alignItems(VerticalAlign.Center)
 
           Row({ space: 12 }) {
             // Carrier badge

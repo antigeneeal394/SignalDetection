@@ -264,6 +264,9 @@ struct Index {
       this.locationCollector.stop();
     }
     this.privacyAccepted = false;
+    this.showSettingsSheet = false;
+    this.showNmeaSheet = false;
+    this.showMetricGuide = false;
     this.showPrivacyDialog = true;
     try {
       AppStorage.setOrCreate<boolean>('pref_privacyAccepted', false);
@@ -936,6 +939,10 @@ struct Index {
           }
           .width('100%')
           .height(240)
+          .nestedScroll({
+            scrollForward: NestedScrollMode.SELF_FIRST,
+            scrollBackward: NestedScrollMode.SELF_FIRST
+          })
           .padding(12)
           .borderRadius(14)
           .backgroundColor(this.palette().subtleTile)
@@ -1048,7 +1055,7 @@ struct Index {
           .width('100%')
         }
         .scrollBar(BarState.Off)
-        .constraintSize({ maxHeight: '62%' })
+        .flexShrink(1)
         .width('100%')
 
         Button('关闭')
@@ -1065,6 +1072,7 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('86%')
+      .constraintSize({ maxHeight: '86%' })
       .padding(18)
       .borderRadius(22)
       .backgroundColor(this.palette().card)
@@ -1143,7 +1151,7 @@ struct Index {
           .width('100%')
         }
         .scrollBar(BarState.Off)
-        .constraintSize({ maxHeight: '55%' })
+        .flexShrink(1)
         .width('100%')
 
         if (!this.privacyAccepted) {
@@ -1204,6 +1212,7 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('88%')
+      .constraintSize({ maxHeight: '86%' })
       .padding(18)
       .borderRadius(22)
       .backgroundColor(this.palette().card)

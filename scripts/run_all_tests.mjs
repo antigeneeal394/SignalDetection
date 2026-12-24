@@ -961,9 +961,14 @@ try {
 
 console.log('\n========================================');
 if (failures.length === 0) {
-  console.log(`ALL TESTS PASSED: ${passedTests}/${totalTests} checks passed (0 failed).`);
+  console.log(`UNIT & COMPLIANCE PASSED: ${passedTests}/${totalTests} checks passed (0 failed).`);
   console.log('========================================\n');
-  process.exit(0);
+  const funcRes = spawnSync(
+    process.execPath,
+    ['--experimental-transform-types', '--no-warnings', path.join(__dirname, 'run_functional_and_hierarchy_tests.mjs')],
+    { stdio: 'inherit', cwd: REPO_ROOT }
+  );
+  process.exit(funcRes.status ?? 1);
 } else {
   console.error(`TEST FAILURES: ${failures.length}/${totalTests} failed.`);
   console.log('========================================\n');
