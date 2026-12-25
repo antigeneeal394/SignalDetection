@@ -268,6 +268,13 @@ struct Index {
     }
     this.privacyAccepted = false;
     this.hasLocationPermission = false;
+    this.settings = {
+      refreshIntervalSec: this.settings.refreshIntervalSec,
+      darkMode: this.settings.darkMode,
+      privacyMaskEnabled: this.settings.privacyMaskEnabled,
+      isFrozen: false,
+      keepScreenOn: this.settings.keepScreenOn
+    };
     this.simSlots = [createEmptySimSlot(0), createEmptySimSlot(1)];
     this.wifiState = createEmptyWifiState();
     this.locationState = createEmptyLocationState();
@@ -420,6 +427,9 @@ struct Index {
         'ohos.permission.LOCATION'
       ];
       const result: PermissionRequestResult = await atManager.requestPermissionsFromUser(ctx, perms);
+      if (!this.privacyAccepted) {
+        return;
+      }
       let granted: boolean = false;
       let dialogShown: boolean = false;
       for (let i = 0; i < result.authResults.length; i++) {
@@ -443,6 +453,9 @@ struct Index {
           // User closed setting sheet or unsupported version
         }
       }
+      if (!this.privacyAccepted) {
+        return;
+      }
       this.hasLocationPermission = granted;
       if (granted) {
         this.showToast('位置权限已授予，正在启动离线定位与 WiFi 扫描');
@@ -457,7 +470,9 @@ struct Index {
         this.showToast('未授予位置权限，可在系统设置中开启');
       }
     } catch (_err) {
-      this.showToast('请求位置权限失败，请前往系统设置授予位置权限');
+      if (this.privacyAccepted) {
+        this.showToast('请求位置权限失败，请前往系统设置授予位置权限');
+      }
     }
   }
 
@@ -1426,6 +1441,10 @@ struct Index {
                 this.wifiListMode = m;
               },
               onRefreshScan: () => {
+                if (this.settings.isFrozen) {
+                  this.showToast('当前已锁定数据，请先点击顶部「锁」恢复实时采样');
+                  return;
+                }
                 this.sampleAllOnce();
                 this.showToast(
                   this.hasLocationPermission

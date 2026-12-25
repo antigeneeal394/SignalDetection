@@ -162,7 +162,7 @@ export class CellularCollector {
     }
 
     try {
-      plmn = await sim.getSimOperatorNumeric(slotIndex);
+      plmn = (await sim.getSimOperatorNumeric(slotIndex)).trim();
     } catch (_err) {
       plmn = '';
     }
@@ -174,8 +174,8 @@ export class CellularCollector {
       } else if (netState.shortOperatorName && netState.shortOperatorName.trim().length > 0) {
         carrierName = netState.shortOperatorName.trim();
       }
-      if (netState.plmnNumeric && netState.plmnNumeric.length >= 5) {
-        plmn = netState.plmnNumeric;
+      if (netState.plmnNumeric && netState.plmnNumeric.trim().length >= 5) {
+        plmn = netState.plmnNumeric.trim();
       }
       isRoaming = Boolean(netState.isRoaming);
       regStateLabel = CellularCollector.mapRegState(Number(netState.regState));

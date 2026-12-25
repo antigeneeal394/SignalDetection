@@ -738,11 +738,21 @@ try {
       assert.ok(!txt.includes('192.168.2.1'), 'Raw gateway/DNS must be redacted');
       assert.ok(!txt.includes('60:a3:e3:0d:7c:ec'), 'Raw BSSID must be redacted');
       assert.ok(!txt.includes('28419'), 'Raw TAC must be redacted');
+      assert.ok(!txt.includes('MCC=460'), 'Raw MCC must be redacted when privacy mask is on');
+      assert.ok(!txt.includes('MNC=00'), 'Raw MNC must be redacted when privacy mask is on');
       assert.ok(!txt.includes('106.748'), 'Raw longitude decimals must be redacted');
       assert.ok(!txt.includes('26.621'), 'Raw latitude decimals must be redacted');
       assert.ok(txt.includes('192.168.*.*'));
       assert.ok(txt.includes('60:a3:**:**:ec'));
       assert.ok(txt.includes('106.******'));
+
+      const zeroVoltSnap = buildTestSnapshot();
+      zeroVoltSnap.dev.battery.voltageVolts = 0;
+      const zeroVoltTxt = ReportFormatter.buildFullTextReport(
+        zeroVoltSnap.slots, zeroVoltSnap.wifi, zeroVoltSnap.loc, zeroVoltSnap.dev, settings, 1766048400000
+      );
+      assert.ok(!zeroVoltTxt.includes('0.00 V'), 'Unavailable battery voltage must format as -, not 0.00 V');
+      assert.ok(zeroVoltTxt.includes(', -, 28.0 °C'));
     });
 
     test('Empty state report and buildFileName work cleanly without throwing', () => {

@@ -40,7 +40,10 @@ export class ReportFormatter {
     lines.push('【一、蜂窝移动网络信号】');
     for (let i = 0; i < simSlots.length; i++) {
       const slot: SimSlotState = simSlots[i];
-      lines.push(`▶ 卡槽 ${slot.slotIndex + 1}: ${slot.carrierName} (MCC=${slot.mcc}, MNC=${slot.mnc})`);
+      lines.push(
+        `▶ 卡槽 ${slot.slotIndex + 1}: ${slot.carrierName} ` +
+        `(MCC=${SignalConverters.maskIfPrivate(slot.mcc, privacy, 1)}, MNC=${SignalConverters.maskIfPrivate(slot.mnc, privacy, 1)})`
+      );
       if (slot.hasSim) {
         const cell: ServingCellInfo = slot.servingCell;
         lines.push(`  数据网: ${cell.dataNetworkType} | 小区类型: ${cell.cellType} | 注册状态: ${slot.regStateLabel}`);
@@ -124,10 +127,11 @@ export class ReportFormatter {
     lines.push(`  硬件: ${hw.hardwareModel} | ABI: ${hw.abiList}`);
     lines.push(`  屏幕: ${hw.screenSizeInches} | ${hw.screenResolution} | ${hw.screenDensityDpi} | ${hw.maxRefreshRateHz}`);
     lines.push(`  存储: ${hw.storageTotalGb > 0 ? `${hw.storageUsedGb.toFixed(2)} / ${hw.storageTotalGb.toFixed(2)} GB` : '-'}`);
+    const batVoltText: string = bat.voltageVolts > 0 ? `${bat.voltageVolts.toFixed(2)} V` : '-';
     lines.push(
       bat.status === '-'
         ? '  电池: 待采集'
-        : `  电池: ${bat.levelPercent.toFixed(0)}% (${bat.status}, ${bat.health}, ${bat.voltageVolts.toFixed(2)} V, ${bat.temperatureCelsius.toFixed(1)} °C, 电流: ${bat.nowCurrentMa})`
+        : `  电池: ${bat.levelPercent.toFixed(0)}% (${bat.status}, ${bat.health}, ${batVoltText}, ${bat.temperatureCelsius.toFixed(1)} °C, 电流: ${bat.nowCurrentMa})`
     );
     const apiLabel: string = sys.sdkApiVersion > 0 ? `API ${sys.sdkApiVersion}` : 'API -';
     lines.push(`  系统: ${sys.distributionOSName} ${sys.distributionOSVersion} (${apiLabel}) | ${sys.osFullName}`);

@@ -44,7 +44,6 @@ export class LocationGnssCollector {
 
   constructor(onUpdate: LocationUpdateHandler) {
     this.onUpdate = onUpdate;
-    this.currentState.locationServiceEnabled = this.checkLocationEnabled();
   }
 
   private checkLocationEnabled(): boolean {
@@ -60,7 +59,7 @@ export class LocationGnssCollector {
       return;
     }
     this.started = true;
-    this.currentState.locationServiceEnabled = this.checkLocationEnabled();
+    this.syncLocationServiceEnabled(true);
 
     try {
       const lastLoc: geoLocationManager.Location = geoLocationManager.getLastLocation();
@@ -120,8 +119,12 @@ export class LocationGnssCollector {
   }
 
   refreshLocationServiceEnabled(): void {
+    this.syncLocationServiceEnabled(false);
+  }
+
+  private syncLocationServiceEnabled(forceEmit: boolean): void {
     const enabled: boolean = this.checkLocationEnabled();
-    if (enabled !== this.currentState.locationServiceEnabled) {
+    if (forceEmit || enabled !== this.currentState.locationServiceEnabled) {
       this.currentState = {
         coordinateType: this.currentState.coordinateType,
         longitude: this.currentState.longitude,

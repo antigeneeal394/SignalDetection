@@ -824,6 +824,22 @@ try {
       collector.refreshLocationServiceEnabled();
       assert.equal(latest.locationServiceEnabled, true);
 
+      // Cold start with system Location OFF and no cached fix must emit locationServiceEnabled=false in start()
+      let coldLatest = null;
+      const coldCollector = new LocationGnssCollector((st) => { coldLatest = st; });
+      mocks.loc.enabled = false;
+      mocks.loc.lastLoc = null;
+      coldCollector.start();
+      assert.ok(coldLatest !== null, 'start() must emit initial locationServiceEnabled state even without cached fix');
+      assert.equal(coldLatest.locationServiceEnabled, false, 'Cold start with Location OFF must emit false');
+      coldCollector.stop();
+
+      // Resume after toggling Location ON with no cached fix must also emit true in start()
+      mocks.loc.enabled = true;
+      coldCollector.start();
+      assert.equal(coldLatest.locationServiceEnabled, true, 'Resume with Location ON must emit true');
+      coldCollector.stop();
+
       collector.stop();
       assert.equal(mocks.loc.listeners.locationChange.length, 0);
       assert.equal(mocks.loc.listeners.satelliteStatusChange.length, 0);
@@ -1053,14 +1069,15 @@ try {
         assert.ok(xTicks[i].x - xTicks[i - 1].x >= 30, `X-axis ticks overlap: ${xTicks[i - 1].txt}@${xTicks[i - 1].x} vs ${xTicks[i].txt}@${xTicks[i].x}`);
       }
 
-      // SatelliteSkyPlotCanvas (covers all 6 GnssConstellation variants incl. SBAS & OTHER)
+      // SatelliteSkyPlotCanvas (covers all 7 GnssConstellation variants incl. QZSS, SBAS & OTHER)
       const sats = [
         { svid: 1, constellation: GnssConstellation.GPS, azimuthDeg: 0, elevationDeg: 90, cn0DbHz: 40, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
         { svid: 206, constellation: GnssConstellation.BEIDOU, azimuthDeg: 135, elevationDeg: 35, cn0DbHz: 32, carrierFrequencyMhz: 1561.1, hasAlmanac: true, hasEphemeris: true, usedInFix: false },
         { svid: 72, constellation: GnssConstellation.GLONASS, azimuthDeg: 270, elevationDeg: 0, cn0DbHz: 20, carrierFrequencyMhz: null, hasAlmanac: false, hasEphemeris: false, usedInFix: false },
         { svid: 11, constellation: GnssConstellation.GALILEO, azimuthDeg: 45, elevationDeg: 60, cn0DbHz: 36, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
+        { svid: 193, constellation: GnssConstellation.QZSS, azimuthDeg: 90, elevationDeg: 50, cn0DbHz: 30, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
         { svid: 133, constellation: GnssConstellation.SBAS, azimuthDeg: 180, elevationDeg: 45, cn0DbHz: 28, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: false, usedInFix: false },
-        { svid: 193, constellation: GnssConstellation.OTHER, azimuthDeg: 315, elevationDeg: 25, cn0DbHz: 24, carrierFrequencyMhz: null, hasAlmanac: false, hasEphemeris: false, usedInFix: false }
+        { svid: 99, constellation: GnssConstellation.OTHER, azimuthDeg: 315, elevationDeg: 25, cn0DbHz: 24, carrierFrequencyMhz: null, hasAlmanac: false, hasEphemeris: false, usedInFix: false }
       ];
       const satOpsLight = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: false }, 250, 250);
       const satOpsDark = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: true }, 250, 250);
