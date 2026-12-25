@@ -111,7 +111,8 @@ export class ReportFormatter {
     lines.push(`  坐标系: ${location.coordinateType} | 定位方式: ${location.provider}`);
     lines.push(`  经度: ${SignalConverters.maskCoordinate(location.longitude, privacy)} | 纬度: ${SignalConverters.maskCoordinate(location.latitude, privacy)}`);
     lines.push(`  精度: ${location.accuracyMeters !== null ? `${location.accuracyMeters.toFixed(1)} m` : '-'} | 高度: ${location.altitudeMeters !== null ? `${location.altitudeMeters.toFixed(1)} m` : '-'}`);
-    lines.push(`  方位: ${SignalConverters.bearingToCompass(location.bearingDeg)} | 硬件: ${location.gnssHardware}`);
+    const speedText: string = location.speedMps !== null ? `${(location.speedMps * 3.6).toFixed(1)} km/h` : '-';
+    lines.push(`  方位: ${SignalConverters.bearingToCompass(location.bearingDeg)} | 速度: ${speedText} | 硬件: ${location.gnssHardware}`);
     lines.push(`  卫星统计: 参与定位 ${usedCount} / 可见 ${location.satellites.length}`);
     lines.push('');
 

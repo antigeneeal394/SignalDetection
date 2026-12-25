@@ -317,6 +317,7 @@ struct Index {
       this.onSystemDarkModeChanged();
     }
     this.applyWindowTheme(this.settings.darkMode);
+    this.applyKeepScreenOn(this.settings.keepScreenOn);
     if (!this.privacyAccepted) {
       return;
     }
@@ -638,6 +639,11 @@ struct Index {
   private toggleDarkMode(): void {
     const next: boolean = !this.settings.darkMode;
     this.themeMode = next ? 'dark' : 'light';
+    try {
+      AppStorage.setOrCreate<string>('pref_themeMode', this.themeMode);
+    } catch (_err) {
+      // Ignore outside UI runtime
+    }
     this.applyAppColorMode(this.themeMode);
     this.updateSettings(
       this.settings.refreshIntervalSec,

@@ -635,7 +635,7 @@ try {
       dev.hardware.model = 'MTL-AL00';
       dev.hardware.storageUsedGb = 128.5;
       dev.hardware.storageTotalGb = 512.0;
-      dev.battery.status = '放电中';
+      dev.battery.status = '未充电';
       dev.battery.health = '良好';
       dev.battery.levelPercent = 82;
       dev.battery.voltageVolts = 4.05;
@@ -668,6 +668,7 @@ try {
       assert.ok(txt.includes('RSSI=-'));
       assert.ok(!txt.includes('WiFi 0'), 'Unknown WiFi standard must format as 802.11, not WiFi 0');
       assert.ok(txt.includes('802.11)'));
+      assert.ok(txt.includes('速度: -'));
       assert.ok(txt.includes('电流: -320 mA'));
       assert.ok(txt.includes('安全补丁: 2026-12-01'));
       assert.ok(txt.includes('Bootloader: BL-1.2'));

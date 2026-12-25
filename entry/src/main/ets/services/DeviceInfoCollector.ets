@@ -17,7 +17,7 @@ export class DeviceInfoCollector {
       case 1:
         return '充电中';
       case 2:
-        return '放电中';
+        return '充电禁用';
       case 3:
         return '已充满';
       default:
@@ -175,7 +175,7 @@ export class DeviceInfoCollector {
       const currentMa: number = batteryInfo.nowCurrent;
       return {
         status: DeviceInfoCollector.mapChargingState(Number(batteryInfo.chargingStatus)),
-        technology: batteryInfo.technology && batteryInfo.technology.length > 0 ? batteryInfo.technology : 'Li-poly',
+        technology: batteryInfo.technology && batteryInfo.technology.length > 0 ? batteryInfo.technology : '-',
         health: DeviceInfoCollector.mapHealthState(Number(batteryInfo.healthStatus)),
         powerSource: DeviceInfoCollector.mapPluggedType(Number(batteryInfo.pluggedType)),
         levelPercent: Number.isFinite(soc) ? Math.max(0, Math.min(100, soc)) : 0,

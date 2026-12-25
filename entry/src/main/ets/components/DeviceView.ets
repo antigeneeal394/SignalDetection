@@ -21,6 +21,7 @@ export struct DeviceView {
   private batteryBadgeFg(): string {
     if (this.device.battery.status === '-') return this.palette().textMuted;
     if (this.device.battery.levelPercent <= 20) return this.palette().poor;
+    if (this.device.battery.status === '充电禁用') return this.palette().fair;
     if (this.device.battery.status === '充电中' || this.device.battery.status === '已充满') return this.palette().excellent;
     return this.palette().primary;
   }
@@ -28,6 +29,7 @@ export struct DeviceView {
   private batteryBadgeBg(): string {
     if (this.device.battery.status === '-') return this.palette().subtleTile;
     if (this.device.battery.levelPercent <= 20) return this.palette().poorBg;
+    if (this.device.battery.status === '充电禁用') return this.palette().fairBg;
     return this.palette().excellentBg;
   }
 

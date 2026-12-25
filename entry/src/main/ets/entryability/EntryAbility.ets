@@ -64,6 +64,12 @@ export default class EntryAbility extends UIAbility {
       }).catch((err: BusinessError) => {
         hilog.warn(DOMAIN, TAG, 'setWindowSystemBarProperties failed: %{public}s', err.message);
       });
+      const keepScreenOn: boolean = AppStorage.get<boolean>('pref_keepScreenOn') ?? false;
+      if (keepScreenOn) {
+        win.setWindowKeepScreenOn(true).catch((err: BusinessError) => {
+          hilog.warn(DOMAIN, TAG, 'setWindowKeepScreenOn failed: %{public}s', err.message);
+        });
+      }
     }).catch((err: BusinessError) => {
       hilog.warn(DOMAIN, TAG, 'getMainWindow failed: %{public}s', err.message);
     });

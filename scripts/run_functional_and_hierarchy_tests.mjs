@@ -544,9 +544,12 @@ try {
       assert.equal(storageMap.get('systemDarkMode'), true, 'App-driven override must not overwrite systemDarkMode');
       storageMap.set('pref_themeMode', 'system');
 
-      // Window stage lifecycle
+      // Window stage lifecycle (including persisted keepScreenOn)
+      let keepScreenOnArg = false;
+      storageMap.set('pref_keepScreenOn', true);
       const fakeWin = {
-        async setWindowSystemBarProperties(props) { mocks.windowProps = props; }
+        async setWindowSystemBarProperties(props) { mocks.windowProps = props; },
+        async setWindowKeepScreenOn(enable) { keepScreenOnArg = enable; }
       };
       ability.onWindowStageCreate({
         async getMainWindow() { return fakeWin; },
@@ -556,6 +559,7 @@ try {
       assert.equal(storageMap.get('mainWindow'), fakeWin);
       assert.equal(mocks.loadedPage, 'pages/Index');
       assert.equal(mocks.windowProps.statusBarColor, '#122124'); // dark card
+      assert.equal(keepScreenOnArg, true, 'EntryAbility must apply persisted pref_keepScreenOn when mainWindow resolves');
 
       ability.onWindowStageDestroy();
       assert.equal(storageMap.get('mainWindow'), undefined, 'mainWindow must be deleted on destroy');
@@ -822,13 +826,18 @@ try {
       assert.equal(dev.hardware.storageUsedGb, 212);
       assert.equal(dev.battery.voltageVolts, 4.05); // µV -> V
       assert.equal(dev.battery.temperatureCelsius, 28.5);
-      assert.equal(dev.battery.status, '放电中');
+      assert.equal(dev.battery.status, '充电禁用');
       assert.equal(dev.battery.health, '良好');
       assert.equal(dev.system.sdkApiVersion, 26);
 
       // SOC clamping (>100 -> 100, <0 -> 0, NaN -> 0) & NaN display/storage/battery/sdk guards
+      const prevTech = mocks.dev.battery.technology;
+      mocks.dev.battery.technology = '';
       mocks.dev.battery.batterySOC = 120;
-      assert.equal(collector.collect('/data/files').battery.levelPercent, 100);
+      const highSoc = collector.collect('/data/files');
+      assert.equal(highSoc.battery.levelPercent, 100);
+      assert.equal(highSoc.battery.technology, '-');
+      mocks.dev.battery.technology = prevTech;
       mocks.dev.battery.batterySOC = -5;
       assert.equal(collector.collect('/data/files').battery.levelPercent, 0);
       mocks.dev.battery.batterySOC = Number.NaN;
@@ -1198,6 +1207,7 @@ ${body}
       const t = globalThis.__INDEX_TEST__ = {
         toasts: [],
         colorModes: [],
+        themeModeAtSetColor: [],
         terminated: 0,
         locCollectorCreated: 0,
         locStartCalls: 0,
@@ -1206,7 +1216,12 @@ ${body}
         ctx: {
           filesDir: '/data/files',
           config: { colorMode: 1 }, // LIGHT
-          getApplicationContext: () => ({ setColorMode: (m) => t.colorModes.push(m) }),
+          getApplicationContext: () => ({
+            setColorMode: (m) => {
+              t.colorModes.push(m);
+              t.themeModeAtSetColor.push(storageMap.get('pref_themeMode'));
+            }
+          }),
           terminateSelf: async () => { t.terminated++; }
         },
         atManager: { checkAccessTokenSync: () => -1 },
@@ -1234,13 +1249,26 @@ ${body}
       assert.equal(app.settings.darkMode, false);
 
       // toggleDarkMode, togglePrivacyMask, updateRefreshInterval
+      t.themeModeAtSetColor = [];
       app.toggleDarkMode();
       assert.equal(app.themeMode, 'dark');
       assert.equal(app.settings.darkMode, true);
+      assert.equal(t.themeModeAtSetColor[0], 'dark', 'toggleDarkMode must persist pref_themeMode before invoking setColorMode');
       app.togglePrivacyMask();
       assert.equal(app.settings.privacyMaskEnabled, true);
       app.updateRefreshInterval(5);
       assert.equal(app.settings.refreshIntervalSec, 5);
+
+      // onPageShow must reapply keepScreenOn to mainWindow
+      const keepCalls = [];
+      storageMap.set('mainWindow', {
+        async setWindowSystemBarProperties() {},
+        async setWindowKeepScreenOn(enable) { keepCalls.push(enable); }
+      });
+      app.settings = { ...app.settings, keepScreenOn: true };
+      app.onPageShow();
+      assert.deepEqual(keepCalls, [true], 'onPageShow must reapply keepScreenOn to mainWindow');
+      storageMap.delete('mainWindow');
       app.stopPollingTimer();
 
       // Coordinates copy respects privacyMaskEnabled
@@ -1324,6 +1352,8 @@ ${body}
       assert.ok(devSrc.includes("this.device.battery.status === '-' ? '待采集'"));
       assert.ok(devSrc.includes('this.device.hardware.storageTotalGb > 0'));
       assert.ok(devSrc.includes("this.device.battery.status !== '-' && this.device.battery.voltageVolts > 0"));
+      assert.ok(devSrc.includes("if (this.device.battery.status === '充电禁用') return this.palette().fair"));
+      assert.ok(devSrc.includes("if (this.device.battery.status === '充电禁用') return this.palette().fairBg"));
 
       // CellularView avoids '- · CA'
       assert.ok(cellSrc.includes(": 'CA')"));
