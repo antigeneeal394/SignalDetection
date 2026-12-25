@@ -124,7 +124,10 @@ export class WifiCollector {
 
     let nextHistory: WifiRssiSample[] = [];
     if (connected.isConnected) {
-      const sameAp: boolean = previous.connected.isConnected && previous.connected.bssid === connected.bssid;
+      const hasValidBssid: boolean = connected.bssid !== '-' && connected.bssid !== '00:00:00:00:00:00';
+      const sameAp: boolean = previous.connected.isConnected && (hasValidBssid
+        ? previous.connected.bssid === connected.bssid
+        : previous.connected.ssid === connected.ssid);
       nextHistory = sameAp ? previous.history.slice() : [];
       if (connected.rssi !== null) {
         nextHistory.push({ timestampMs: now, rssi: connected.rssi });
@@ -254,14 +257,18 @@ export class WifiCollector {
       }
 
       let matchedSecurity: string = '-';
-      for (let i = 0; i < aps.length; i++) {
-        if (linked.bssid && aps[i].bssid.toLowerCase() === linked.bssid.toLowerCase()) {
-          matchedSecurity = aps[i].securityLabel;
-          if (aps[i].wifiStandard === 7 && stdInt === 0) {
-            stdInt = 7;
-            stdName = '802.11BE (Wi-Fi 7)';
+      const validLinkedBssid: boolean = Boolean(linked.bssid) && linked.bssid !== '-' && linked.bssid !== '00:00:00:00:00:00';
+      if (validLinkedBssid) {
+        const lowerLinkedBssid: string = linked.bssid.toLowerCase();
+        for (let i = 0; i < aps.length; i++) {
+          if (aps[i].bssid.toLowerCase() === lowerLinkedBssid) {
+            matchedSecurity = aps[i].securityLabel;
+            if (aps[i].wifiStandard === 7 && stdInt === 0) {
+              stdInt = 7;
+              stdName = '802.11BE (Wi-Fi 7)';
+            }
+            break;
           }
-          break;
         }
       }
 

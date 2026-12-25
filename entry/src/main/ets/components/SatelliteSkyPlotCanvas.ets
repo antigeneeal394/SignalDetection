@@ -109,35 +109,40 @@ export struct SatelliteSkyPlotCanvas {
       const py: number = cy + r * Math.sin(azRad);
       const satColor: string = FreshTheme.constellationColor(palette, sat.constellation);
 
+      const isLongSvid: boolean = sat.svid >= 100;
+      const usedR: number = isLongSvid ? 9 : 7.5;
+      const haloR: number = isLongSvid ? 13 : 11.5;
+      const idleR: number = isLongSvid ? 8.5 : 7;
+
       if (sat.usedInFix) {
         this.ctx.beginPath();
         this.ctx.fillStyle = FreshTheme.hexToRgba(satColor, 0.26);
-        this.ctx.arc(px, py, 11.5, 0, Math.PI * 2);
+        this.ctx.arc(px, py, haloR, 0, Math.PI * 2);
         this.ctx.fill();
 
         this.ctx.beginPath();
         this.ctx.fillStyle = satColor;
-        this.ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        this.ctx.arc(px, py, usedR, 0, Math.PI * 2);
         this.ctx.fill();
 
         const dotInk: string = this.darkMode ? '#0B1517' : '#FFFFFF';
         this.ctx.beginPath();
         this.ctx.strokeStyle = dotInk;
         this.ctx.lineWidth = 1.2;
-        this.ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        this.ctx.arc(px, py, usedR, 0, Math.PI * 2);
         this.ctx.stroke();
 
         this.ctx.fillStyle = dotInk;
       } else {
         this.ctx.beginPath();
         this.ctx.fillStyle = palette.card;
-        this.ctx.arc(px, py, 7, 0, Math.PI * 2);
+        this.ctx.arc(px, py, idleR, 0, Math.PI * 2);
         this.ctx.fill();
 
         this.ctx.beginPath();
         this.ctx.strokeStyle = satColor;
         this.ctx.lineWidth = 1.8;
-        this.ctx.arc(px, py, 7, 0, Math.PI * 2);
+        this.ctx.arc(px, py, idleR, 0, Math.PI * 2);
         this.ctx.stroke();
 
         this.ctx.fillStyle = satColor;

@@ -466,6 +466,8 @@ try {
       assert.equal(SignalConverters.maskIfPrivate('192.168.2.39', true), '192.168.*.*');
       assert.equal(SignalConverters.maskIfPrivate('ab', true, 2), '****');
       assert.equal(SignalConverters.maskIfPrivate('GZCYB-5G', true, 3), 'GZC****G');
+      assert.equal(SignalConverters.maskIfPrivate('My.Home.WiFi.5G', true, 3), 'My.****G');
+      assert.equal(SignalConverters.maskIfPrivate('999.168.1.1', true, 3), '999****1');
     });
 
     test('maskCoordinate redacts decimals while preserving hemisphere integer part', () => {
@@ -492,6 +494,8 @@ try {
       const ts = new Date(2026, 11, 18, 9, 5, 7).getTime();
       assert.equal(SignalConverters.formatTimeHms(ts), '09:05:07');
       assert.equal(SignalConverters.formatDateTime(ts), '2026-12-18 09:05:07');
+      assert.equal(SignalConverters.formatTimeHms(Number.NaN), '-');
+      assert.equal(SignalConverters.formatDateTime(Number.POSITIVE_INFINITY), '-');
     });
   });
 
@@ -583,6 +587,7 @@ try {
         wifiStandardName: '802.11AX (Wi-Fi 6)',
         securityType: 'WPA2-PSK',
         ipv4Address: '192.168.2.39',
+        ipv6Address: 'fe80::1a2b:3c4d:5e6f',
         gatewayIp: '192.168.2.1',
         dnsServers: '192.168.2.1',
         subnetMask: '255.255.255.0'
@@ -597,6 +602,17 @@ try {
           bandwidthMhz: 80,
           wifiStandard: 6,
           band: WifiBandFilter.BAND_5G,
+          securityLabel: 'WPA2-PSK'
+        },
+        {
+          ssid: 'Legacy-AP',
+          bssid: '60:a3:e3:0d:7c:ed',
+          rssi: -70,
+          frequencyMhz: 2412,
+          channel: 1,
+          bandwidthMhz: 20,
+          wifiStandard: 0,
+          band: WifiBandFilter.BAND_24G,
           securityLabel: 'WPA2-PSK'
         }
       ];
@@ -619,11 +635,17 @@ try {
       dev.hardware.model = 'MTL-AL00';
       dev.hardware.storageUsedGb = 128.5;
       dev.hardware.storageTotalGb = 512.0;
+      dev.battery.status = '放电中';
+      dev.battery.health = '良好';
       dev.battery.levelPercent = 82;
       dev.battery.voltageVolts = 4.05;
       dev.battery.temperatureCelsius = 28.0;
+      dev.battery.nowCurrentMa = '-320 mA';
       dev.system.distributionOSVersion = '6.0.0';
       dev.system.sdkApiVersion = 20;
+      dev.system.securityPatchTag = '2026-12-01';
+      dev.system.bootloaderVersion = 'BL-1.2';
+      dev.system.buildType = 'user';
 
       return { slots: [slot1, slot2], wifi, loc, dev };
     };
@@ -641,7 +663,15 @@ try {
       assert.ok(txt.includes('中国移动'));
       assert.ok(txt.includes('Office-5G'));
       assert.ok(txt.includes('192.168.2.39'));
+      assert.ok(txt.includes('fe80::1a2b:3c4d:5e6f'));
       assert.ok(txt.includes('60:a3:e3:0d:7c:ec'));
+      assert.ok(txt.includes('RSSI=-'));
+      assert.ok(!txt.includes('WiFi 0'), 'Unknown WiFi standard must format as 802.11, not WiFi 0');
+      assert.ok(txt.includes('802.11)'));
+      assert.ok(txt.includes('电流: -320 mA'));
+      assert.ok(txt.includes('安全补丁: 2026-12-01'));
+      assert.ok(txt.includes('Bootloader: BL-1.2'));
+      assert.ok(txt.includes('构建类型: user'));
       assert.ok(txt.includes('参与定位 2 / 可见 3'));
     });
 
@@ -652,6 +682,7 @@ try {
       const txt = ReportFormatter.buildFullTextReport(snap.slots, snap.wifi, snap.loc, snap.dev, settings, 1766048400000);
       assert.ok(txt.includes('已开启（敏感信息已脱敏）'));
       assert.ok(!txt.includes('192.168.2.39'), 'Raw IPv4 must be redacted');
+      assert.ok(!txt.includes('fe80::1a2b:3c4d:5e6f'), 'Raw IPv6 must be redacted');
       assert.ok(!txt.includes('192.168.2.1'), 'Raw gateway/DNS must be redacted');
       assert.ok(!txt.includes('60:a3:e3:0d:7c:ec'), 'Raw BSSID must be redacted');
       assert.ok(!txt.includes('28419'), 'Raw TAC must be redacted');
@@ -674,6 +705,9 @@ try {
       assert.ok(txt.includes('未检测到 SIM 卡'));
       assert.ok(txt.includes('当前未连接 WiFi'));
       assert.ok(txt.includes('参与定位 0 / 可见 0'));
+      assert.ok(txt.includes('存储: -'));
+      assert.ok(txt.includes('电池: 待采集'));
+      assert.ok(txt.includes('(API -)'));
 
       const fn = ReportFormatter.buildFileName(new Date(2026, 11, 18, 14, 30, 5).getTime());
       assert.match(fn, /^SignalClear_20261218_143005\.txt$/);
@@ -717,9 +751,12 @@ try {
         assert.equal(constColors.size, 5, 'All 5 major GNSS constellations should have distinct colors');
       }
 
-      assert.equal(FreshTheme.hexToRgba('#0D9488', 0.25), 'rgba(13, 148, 136, 0.25)');
-      assert.equal(FreshTheme.hexToRgba('invalid', 0.5), 'rgba(13, 148, 136, 0.5)');
-      assert.equal(FreshTheme.hexToRgba('#GGGGGG', 0.5), 'rgba(13, 148, 136, 0.5)');
+      assert.equal(FreshTheme.hexToRgba('#0B7A70', 0.25), 'rgba(11, 122, 112, 0.25)');
+      assert.equal(FreshTheme.hexToRgba('invalid', 0.5), 'rgba(11, 122, 112, 0.5)');
+      assert.equal(FreshTheme.hexToRgba('#GGGGGG', 0.5), 'rgba(11, 122, 112, 0.5)');
+      assert.equal(FreshTheme.hexToRgba('#0B7A70', -0.5), 'rgba(11, 122, 112, 0)');
+      assert.equal(FreshTheme.hexToRgba('#0B7A70', 2), 'rgba(11, 122, 112, 1)');
+      assert.equal(FreshTheme.hexToRgba('#0B7A70', Number.NaN), 'rgba(11, 122, 112, 1)');
       assert.ok(CHANNEL_CURVE_COLORS_DARK.length >= 8);
       assert.equal(FreshTheme.channelColors(false), CHANNEL_CURVE_COLORS);
       assert.equal(FreshTheme.channelColors(true), CHANNEL_CURVE_COLORS_DARK);
@@ -727,7 +764,7 @@ try {
         assert.match(String(c), /^#[0-9A-Fa-f]{6}$/);
       }
 
-      // WCAG AA (>= 4.5:1) contrast gate for key text, status, and skyplot pairs
+      // WCAG AA (>= 4.5:1) contrast gate for key text, status, channel labels, carrier badges & skyplot pairs
       const relLum = (hex) => {
         const clean = hex.replace('#', '');
         const vals = [0, 2, 4].map((i) => {
@@ -758,7 +795,14 @@ try {
         for (const c of [GnssConstellation.GPS, GnssConstellation.BEIDOU, GnssConstellation.GLONASS, GnssConstellation.GALILEO, GnssConstellation.QZSS]) {
           assert.ok(contrast(dotInk, FreshTheme.constellationColor(pal, c)) >= 4.5, `skyplot ${c} contrast (dark=${pal.isDark})`);
         }
+        for (const chHex of FreshTheme.channelColors(pal.isDark)) {
+          assert.ok(contrast(chHex, pal.card) >= 4.5, `channel label ${chHex}/card contrast (dark=${pal.isDark})`);
+        }
       }
+      for (const [fg, bg] of [['#0369A1', '#E0F2FE'], ['#BE123C', '#FFF1F2'], ['#1D4ED8', '#EFF6FF'], ['#047857', '#ECFDF5']]) {
+        assert.ok(contrast(fg, bg) >= 4.5, `carrier badge ${fg}/${bg} contrast`);
+      }
+      assert.ok(contrast('#0B7A70', '#FFFFFF') >= 4.5 && contrast('#527073', '#FFFFFF') >= 4.5, 'privacy_policy.html light AA contrast');
 
       // SignalConverters NaN / Infinity / multi-IP / colon-SSID guards
       assert.equal(SignalConverters.gradeRsrp(Number.NaN), SignalQuality.UNKNOWN);
@@ -837,6 +881,8 @@ try {
         return new Set((obj[key] || []).map((x) => x.name));
       };
       const appStrings = loadNames('AppScope/resources/base/element/string.json', 'string');
+      const appStringsZh = loadNames('AppScope/resources/zh_CN/element/string.json', 'string');
+      const appStringsEn = loadNames('AppScope/resources/en_US/element/string.json', 'string');
       const entryStrings = loadNames('entry/src/main/resources/base/element/string.json', 'string');
       const entryColors = loadNames('entry/src/main/resources/base/element/color.json', 'color');
       const listMedia = (relDir) =>
@@ -845,6 +891,8 @@ try {
       const entryMedia = listMedia('entry/src/main/resources/base/media');
 
       assert.ok(appStrings.has(appCfg.label.replace('$string:', '')));
+      assert.ok(appStringsZh.has(appCfg.label.replace('$string:', '')), 'AppScope zh_CN string.json must define app_name');
+      assert.ok(appStringsEn.has(appCfg.label.replace('$string:', '')), 'AppScope en_US string.json must define app_name');
       assert.ok(appMedia.has(appCfg.icon.replace('$media:', '')));
 
       const mod = parseJson5Loose(fs.readFileSync(path.join(REPO_ROOT, 'entry/src/main/module.json5'), 'utf8')).module;

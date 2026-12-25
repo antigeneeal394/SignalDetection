@@ -24,7 +24,7 @@
 
 | 权限名称 | 权限类型 | 涉及本地信息与使用目的 | 拒绝影响 |
 | :--- | :--- | :--- | :--- |
-| `ohos.permission.GET_NETWORK_INFO` | 系统自动授予（非敏感） | 本地读取双卡移动网络制式（4G/5G）、运营商名称与信号强度（RSRP/RSRQ/SINR） | — |
+| `ohos.permission.GET_NETWORK_INFO` | 系统自动授予（非敏感） | 本地读取双卡移动网络制式（4G/5G）、运营商名称、注册状态与信号强度（如 dBm 等系统开放字段） | — |
 | `ohos.permission.GET_WIFI_INFO` | 系统自动授予（非敏感） | 本地读取当前已连接 WiFi 的 SSID、连接速率、频段信道、RSSI 与局域网配置 | — |
 | `ohos.permission.APPROXIMATELY_LOCATION` | 动态弹窗授权（可选） | 在您主动授权后，仅在设备本地读取**大致位置信息**，用于扫描周边 WiFi 信道占用与热点列表 | 不影响蜂窝与设备硬件检测 |
 | `ohos.permission.LOCATION` | 动态弹窗授权（可选） | 在您主动授权后，仅在设备本地读取**精确位置信息**，用于展示高精度 WGS-84 经纬度、GNSS 卫星星空图与 NMEA-0183 原始报文 | 不影响蜂窝与设备硬件检测 |

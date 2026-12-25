@@ -443,7 +443,7 @@ export struct LocationView {
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })
                 .alignItems(VerticalAlign.Center)
               }
-            }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}_${sat.cn0DbHz.toFixed(1)}_${sat.usedInFix}_${sat.hasEphemeris}_${sat.hasAlmanac}_${sat.azimuthDeg.toFixed(0)}_${sat.elevationDeg.toFixed(0)}_${this.darkMode}`)
+            }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}_${sat.cn0DbHz.toFixed(1)}_${sat.usedInFix}_${sat.hasEphemeris}_${sat.hasAlmanac}_${sat.azimuthDeg.toFixed(0)}_${sat.elevationDeg.toFixed(0)}_${sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-'}_${this.darkMode}`)
           }
         }
         .width('100%')

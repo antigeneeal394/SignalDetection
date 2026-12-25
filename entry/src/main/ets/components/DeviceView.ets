@@ -103,8 +103,10 @@ export struct DeviceView {
                 .textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1)
               Text(
-                `${this.device.hardware.storageUsedGb.toFixed(2)} / ${this.device.hardware.storageTotalGb.toFixed(2)} GB ` +
-                `(${Math.round(this.storageRatio() * 100)}%)`
+                this.device.hardware.storageTotalGb > 0
+                  ? `${this.device.hardware.storageUsedGb.toFixed(2)} / ${this.device.hardware.storageTotalGb.toFixed(2)} GB ` +
+                    `(${Math.round(this.storageRatio() * 100)}%)`
+                  : '-'
               )
                 .fontSize(11.5)
                 .fontWeight(FontWeight.Bold)
@@ -173,14 +175,18 @@ export struct DeviceView {
           Row({ space: 8 }) {
             FreshMetricTile({
               label: '电压',
-              value: `${this.device.battery.voltageVolts.toFixed(2)} V`,
+              value: this.device.battery.status !== '-' && this.device.battery.voltageVolts > 0
+                ? `${this.device.battery.voltageVolts.toFixed(2)} V`
+                : '-',
               boldValue: true,
               darkMode: this.darkMode
             }).layoutWeight(1)
             FreshMetricTile({
               label: '温度',
-              value: `${this.device.battery.temperatureCelsius.toFixed(1)} °C`,
-              warn: this.device.battery.temperatureCelsius >= 42,
+              value: this.device.battery.status !== '-'
+                ? `${this.device.battery.temperatureCelsius.toFixed(1)} °C`
+                : '-',
+              warn: this.device.battery.status !== '-' && this.device.battery.temperatureCelsius >= 42,
               boldValue: true,
               darkMode: this.darkMode
             }).layoutWeight(1)
@@ -204,7 +210,12 @@ export struct DeviceView {
               darkMode: this.darkMode
             })
             FreshKvRow({ label: '电源', val: this.device.battery.powerSource, darkMode: this.darkMode })
-            FreshKvRow({ label: '电量百分比', val: `${this.device.battery.levelPercent.toFixed(1)} %`, showDivider: false, darkMode: this.darkMode })
+            FreshKvRow({
+              label: '电量百分比',
+              val: this.device.battery.status !== '-' ? `${this.device.battery.levelPercent.toFixed(1)} %` : '-',
+              showDivider: false,
+              darkMode: this.darkMode
+            })
           }
           .width('100%')
         }
@@ -219,7 +230,11 @@ export struct DeviceView {
           Row({ space: 8 }) {
             FreshSectionTitle({ title: '系统', subtitle: '', darkMode: this.darkMode })
               .layoutWeight(1)
-            Text(`${this.device.system.distributionOSName} ${this.device.system.distributionOSVersion}`)
+            Text(
+              this.device.system.distributionOSVersion !== '-'
+                ? `${this.device.system.distributionOSName} ${this.device.system.distributionOSVersion}`
+                : this.device.system.distributionOSName
+            )
               .fontSize(11)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.palette().secondary)

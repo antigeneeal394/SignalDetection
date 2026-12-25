@@ -61,6 +61,7 @@ export class ReportFormatter {
           lines.push(
             `    #${n + 1} [${nc.band}] ARFCN=${nc.arfcn !== null ? nc.arfcn.toString() : '-'} ` +
             `PCI=${nc.pci !== null ? nc.pci.toString() : '-'} ` +
+            `RSSI=${nc.rssi !== null ? nc.rssi.toString() : '-'} ` +
             `RSRP=${nc.rsrp !== null ? nc.rsrp.toString() : '-'} ` +
             `RSRQ=${nc.rsrq !== null ? nc.rsrq.toString() : '-'}`
           );
@@ -79,6 +80,9 @@ export class ReportFormatter {
       lines.push(`  速率: ${w.linkSpeedMbps !== null ? `${w.linkSpeedMbps} Mbps` : '-'} | 频率: ${w.frequencyMhz !== null ? `${w.frequencyMhz} MHz` : '-'} | 信道: ${w.channel !== null ? w.channel.toString() : '-'}`);
       lines.push(`  标准: ${w.wifiStandardName} | 加密: ${w.securityType}`);
       lines.push(`  本机 IPv4: ${SignalConverters.maskIfPrivate(w.ipv4Address, privacy)} | 网关: ${SignalConverters.maskIfPrivate(w.gatewayIp, privacy)}`);
+      if (w.ipv6Address !== '-') {
+        lines.push(`  本机 IPv6: ${SignalConverters.maskIfPrivate(w.ipv6Address, privacy)}`);
+      }
       lines.push(`  路由 MAC: ${SignalConverters.maskIfPrivate(w.bssid, privacy)} | DNS: ${SignalConverters.maskIfPrivate(w.dnsServers, privacy)}`);
       lines.push(`  子网掩码: ${w.subnetMask}`);
     } else {
@@ -89,9 +93,10 @@ export class ReportFormatter {
     for (let i = 0; i < maxAp; i++) {
       const ap: WifiAccessPoint = wifi.scanResults[i];
       const name: string = ap.ssid.trim().length > 0 ? SignalConverters.maskIfPrivate(ap.ssid, privacy, 3) : '<隐藏网络>';
+      const stdText: string = ap.wifiStandard > 0 ? `WiFi ${ap.wifiStandard}` : '802.11';
       lines.push(
         `    #${i + 1} ${name} | ${SignalConverters.maskIfPrivate(ap.bssid, privacy)} | ${ap.rssi} dBm | ` +
-        `${ap.frequencyMhz} MHz (CH ${ap.channel}, ${ap.bandwidthMhz}MHz, WiFi ${ap.wifiStandard})`
+        `${ap.frequencyMhz} MHz (CH ${ap.channel}, ${ap.bandwidthMhz}MHz, ${stdText})`
       );
     }
     lines.push('');
@@ -117,9 +122,15 @@ export class ReportFormatter {
     lines.push(`  机型: ${hw.brand} ${hw.marketName} (${hw.model})`);
     lines.push(`  硬件: ${hw.hardwareModel} | ABI: ${hw.abiList}`);
     lines.push(`  屏幕: ${hw.screenSizeInches} | ${hw.screenResolution} | ${hw.screenDensityDpi} | ${hw.maxRefreshRateHz}`);
-    lines.push(`  存储: ${hw.storageUsedGb.toFixed(2)} / ${hw.storageTotalGb.toFixed(2)} GB`);
-    lines.push(`  电池: ${bat.levelPercent.toFixed(0)}% (${bat.status}, ${bat.health}, ${bat.voltageVolts.toFixed(2)} V, ${bat.temperatureCelsius.toFixed(1)} °C)`);
-    lines.push(`  系统: ${sys.distributionOSName} ${sys.distributionOSVersion} (API ${sys.sdkApiVersion}) | ${sys.osFullName}`);
+    lines.push(`  存储: ${hw.storageTotalGb > 0 ? `${hw.storageUsedGb.toFixed(2)} / ${hw.storageTotalGb.toFixed(2)} GB` : '-'}`);
+    lines.push(
+      bat.status === '-'
+        ? '  电池: 待采集'
+        : `  电池: ${bat.levelPercent.toFixed(0)}% (${bat.status}, ${bat.health}, ${bat.voltageVolts.toFixed(2)} V, ${bat.temperatureCelsius.toFixed(1)} °C, 电流: ${bat.nowCurrentMa})`
+    );
+    const apiLabel: string = sys.sdkApiVersion > 0 ? `API ${sys.sdkApiVersion}` : 'API -';
+    lines.push(`  系统: ${sys.distributionOSName} ${sys.distributionOSVersion} (${apiLabel}) | ${sys.osFullName}`);
+    lines.push(`  安全补丁: ${sys.securityPatchTag} | Bootloader: ${sys.bootloaderVersion} | 构建类型: ${sys.buildType}`);
 
     return lines.join('\n');
   }

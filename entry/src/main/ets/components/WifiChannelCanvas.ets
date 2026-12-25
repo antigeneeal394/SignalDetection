@@ -4,6 +4,7 @@ import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 
 interface LabelCluster {
   channel: number;
+  band: WifiBandFilter;
   label: string;
   peakRssi: number;
   color: string;
@@ -12,6 +13,14 @@ interface LabelCluster {
 interface PlacedLabel {
   x: number;
   y: number;
+}
+
+interface AxisChannelSlot {
+  key: string;
+  band: WifiBandFilter;
+  bandRank: number;
+  channel: number;
+  label: string;
 }
 
 @Component
@@ -53,53 +62,85 @@ export struct WifiChannelCanvas {
     return h >>> 0;
   }
 
-  private buildAxisChannels(filtered: WifiAccessPoint[]): number[] {
-    const chSet: Set<number> = new Set<number>();
+  private bandRank(band: WifiBandFilter): number {
+    if (band === WifiBandFilter.BAND_24G) return 0;
+    if (band === WifiBandFilter.BAND_5G) return 1;
+    if (band === WifiBandFilter.BAND_6G) return 2;
+    return 3;
+  }
+
+  private slotKey(band: WifiBandFilter, ch: number): string {
+    return `${band.toString()}:${ch}`;
+  }
+
+  private buildAxisSlots(filtered: WifiAccessPoint[]): AxisChannelSlot[] {
+    const slotMap: Map<string, AxisChannelSlot> = new Map<string, AxisChannelSlot>();
+    const addSlot = (band: WifiBandFilter, ch: number): void => {
+      const key: string = this.slotKey(band, ch);
+      if (!slotMap.has(key)) {
+        const label: string = (this.bandFilter === WifiBandFilter.ALL && band === WifiBandFilter.BAND_6G)
+          ? `6G-${ch}`
+          : ch.toString();
+        slotMap.set(key, {
+          key: key,
+          band: band,
+          bandRank: this.bandRank(band),
+          channel: ch,
+          label: label
+        });
+      }
+    };
+
     if (this.bandFilter === WifiBandFilter.BAND_24G) {
       for (let c = 1; c <= 13; c++) {
-        chSet.add(c);
+        addSlot(WifiBandFilter.BAND_24G, c);
       }
     } else if (this.bandFilter === WifiBandFilter.BAND_5G) {
       const defaults: number[] = [36, 40, 44, 48, 52, 64, 149, 153, 157, 161, 165];
       for (let i = 0; i < defaults.length; i++) {
-        chSet.add(defaults[i]);
+        addSlot(WifiBandFilter.BAND_5G, defaults[i]);
       }
       for (let i = 0; i < filtered.length; i++) {
-        chSet.add(filtered[i].channel);
+        addSlot(WifiBandFilter.BAND_5G, filtered[i].channel);
       }
     } else if (this.bandFilter === WifiBandFilter.BAND_6G) {
       const defaults6: number[] = [1, 33, 65, 97];
       for (let i = 0; i < defaults6.length; i++) {
-        chSet.add(defaults6[i]);
+        addSlot(WifiBandFilter.BAND_6G, defaults6[i]);
       }
       for (let i = 0; i < filtered.length; i++) {
-        chSet.add(filtered[i].channel);
+        addSlot(WifiBandFilter.BAND_6G, filtered[i].channel);
       }
     } else {
       const base24: number[] = [1, 3, 6, 9, 11, 13];
       for (let i = 0; i < base24.length; i++) {
-        chSet.add(base24[i]);
+        addSlot(WifiBandFilter.BAND_24G, base24[i]);
       }
-      let has5: boolean = false;
+      let hasHighBand: boolean = false;
       for (let i = 0; i < filtered.length; i++) {
         if (filtered[i].band === WifiBandFilter.BAND_5G || filtered[i].band === WifiBandFilter.BAND_6G) {
-          chSet.add(filtered[i].channel);
-          has5 = true;
+          addSlot(filtered[i].band, filtered[i].channel);
+          hasHighBand = true;
         }
       }
-      if (!has5) {
-        chSet.add(36);
-        chSet.add(44);
-        chSet.add(149);
-        chSet.add(157);
+      if (!hasHighBand) {
+        addSlot(WifiBandFilter.BAND_5G, 36);
+        addSlot(WifiBandFilter.BAND_5G, 44);
+        addSlot(WifiBandFilter.BAND_5G, 149);
+        addSlot(WifiBandFilter.BAND_5G, 157);
       }
     }
 
-    const sorted: number[] = [];
-    chSet.forEach((ch: number) => {
-      sorted.push(ch);
+    const sorted: AxisChannelSlot[] = [];
+    slotMap.forEach((slot: AxisChannelSlot) => {
+      sorted.push(slot);
     });
-    sorted.sort((a: number, b: number) => a - b);
+    sorted.sort((a: AxisChannelSlot, b: AxisChannelSlot) => {
+      if (a.bandRank !== b.bandRank) {
+        return a.bandRank - b.bandRank;
+      }
+      return a.channel - b.channel;
+    });
     return sorted;
   }
 
@@ -123,7 +164,7 @@ export struct WifiChannelCanvas {
       return;
     }
 
-    const axisChannels: number[] = this.buildAxisChannels(filtered);
+    const axisSlots: AxisChannelSlot[] = this.buildAxisSlots(filtered);
     const padL: number = 34;
     const padR: number = 12;
     const padT: number = 22;
@@ -141,29 +182,46 @@ export struct WifiChannelCanvas {
       return baseY - ratio * chartH;
     };
 
-    const xForChannel = (ch: number): number => {
-      if (axisChannels.length <= 1) {
+    const clampX = (x: number): number => Math.max(padL, Math.min(w - padR, x));
+
+    const xForSlot = (band: WifiBandFilter, ch: number): number => {
+      if (axisSlots.length <= 1) {
         return padL + chartW / 2;
       }
-      let pos: number = axisChannels.indexOf(ch);
+      const targetKey: string = this.slotKey(band, ch);
+      let pos: number = -1;
+      for (let i = 0; i < axisSlots.length; i++) {
+        if (axisSlots[i].key === targetKey) {
+          pos = i;
+          break;
+        }
+      }
       if (pos < 0) {
+        const targetRank: number = this.bandRank(band);
         let lowerIdx: number = -1;
         let upperIdx: number = -1;
-        for (let i = 0; i < axisChannels.length; i++) {
-          if (axisChannels[i] < ch) lowerIdx = i;
-          if (axisChannels[i] > ch && upperIdx < 0) upperIdx = i;
+        for (let i = 0; i < axisSlots.length; i++) {
+          const s: AxisChannelSlot = axisSlots[i];
+          if (s.bandRank < targetRank || (s.bandRank === targetRank && s.channel < ch)) {
+            lowerIdx = i;
+          } else if (upperIdx < 0) {
+            upperIdx = i;
+          }
         }
         if (lowerIdx < 0) {
           pos = 0;
         } else if (upperIdx < 0) {
-          pos = axisChannels.length - 1;
-        } else {
-          const frac: number = (ch - axisChannels[lowerIdx]) / Math.max(1, axisChannels[upperIdx] - axisChannels[lowerIdx]);
+          pos = axisSlots.length - 1;
+        } else if (axisSlots[lowerIdx].bandRank === targetRank && axisSlots[upperIdx].bandRank === targetRank) {
+          const frac: number = (ch - axisSlots[lowerIdx].channel) /
+            Math.max(1, axisSlots[upperIdx].channel - axisSlots[lowerIdx].channel);
           pos = lowerIdx + frac;
+        } else {
+          pos = (lowerIdx + upperIdx) / 2;
         }
       }
       const padSlots: number = 1.1;
-      return padL + ((pos + padSlots * 0.5) / (axisChannels.length - 1 + padSlots)) * chartW;
+      return padL + ((pos + padSlots * 0.5) / (axisSlots.length - 1 + padSlots)) * chartW;
     };
 
     // Grid lines
@@ -190,7 +248,7 @@ export struct WifiChannelCanvas {
       this.ctx.fillText(lvl.toString(), padL - 6, y);
     }
 
-    const slotW: number = chartW / Math.max(2, axisChannels.length + 1);
+    const slotW: number = chartW / Math.max(2, axisSlots.length + 1);
     const clusterMap: Map<string, LabelCluster> = new Map<string, LabelCluster>();
     const clusterCountMap: Map<string, number> = new Map<string, number>();
 
@@ -201,7 +259,7 @@ export struct WifiChannelCanvas {
       const keyForColor: string = ap.ssid.length > 0 ? ap.ssid : ap.bssid;
       const color: string = curveColors[this.hashKey(keyForColor) % curveColors.length];
 
-      const cx: number = xForChannel(ap.channel);
+      const cx: number = xForSlot(ap.band, ap.channel);
       const peakY: number = yForDbm(ap.rssi);
       let halfSpan: number = Math.max(14, Math.min(chartW * 0.10, slotW * 0.78));
       if (ap.bandwidthMhz >= 160) {
@@ -212,8 +270,12 @@ export struct WifiChannelCanvas {
         halfSpan = Math.max(16, Math.min(chartW * 0.14, slotW * 1.1));
       }
 
-      const startX: number = Math.max(padL, cx - halfSpan);
-      const endX: number = Math.min(w - padR, cx + halfSpan);
+      const startX: number = clampX(cx - halfSpan);
+      const endX: number = clampX(cx + halfSpan);
+      const c1x: number = clampX(cx - halfSpan * 0.45);
+      const c2x: number = clampX(cx - halfSpan * 0.35);
+      const c3x: number = clampX(cx + halfSpan * 0.35);
+      const c4x: number = clampX(cx + halfSpan * 0.45);
 
       const grad: CanvasGradient = this.ctx.createLinearGradient(0, peakY, 0, baseY);
       grad.addColorStop(0, FreshTheme.hexToRgba(color, this.darkMode ? 0.28 : 0.20));
@@ -221,16 +283,16 @@ export struct WifiChannelCanvas {
 
       this.ctx.beginPath();
       this.ctx.moveTo(startX, baseY);
-      this.ctx.bezierCurveTo(cx - halfSpan * 0.45, baseY, cx - halfSpan * 0.35, peakY, cx, peakY);
-      this.ctx.bezierCurveTo(cx + halfSpan * 0.35, peakY, cx + halfSpan * 0.45, baseY, endX, baseY);
+      this.ctx.bezierCurveTo(c1x, baseY, c2x, peakY, cx, peakY);
+      this.ctx.bezierCurveTo(c3x, peakY, c4x, baseY, endX, baseY);
       this.ctx.closePath();
       this.ctx.fillStyle = grad;
       this.ctx.fill();
 
       this.ctx.beginPath();
       this.ctx.moveTo(startX, baseY);
-      this.ctx.bezierCurveTo(cx - halfSpan * 0.45, baseY, cx - halfSpan * 0.35, peakY, cx, peakY);
-      this.ctx.bezierCurveTo(cx + halfSpan * 0.35, peakY, cx + halfSpan * 0.45, baseY, endX, baseY);
+      this.ctx.bezierCurveTo(c1x, baseY, c2x, peakY, cx, peakY);
+      this.ctx.bezierCurveTo(c3x, peakY, c4x, baseY, endX, baseY);
       this.ctx.strokeStyle = color;
       this.ctx.lineWidth = 1.8;
       this.ctx.stroke();
@@ -246,6 +308,7 @@ export struct WifiChannelCanvas {
         const shortName: string = masked.length > 10 ? `${masked.slice(0, 9)}…` : masked;
         clusterMap.set(clusterKey, {
           channel: ap.channel,
+          band: ap.band,
           label: shortName,
           peakRssi: ap.rssi,
           color: color
@@ -259,6 +322,7 @@ export struct WifiChannelCanvas {
       const cnt: number = clusterCountMap.get(key) ?? 1;
       clusters.push({
         channel: c.channel,
+        band: c.band,
         label: cnt > 1 ? `${c.label} ×${cnt}` : c.label,
         peakRssi: c.peakRssi,
         color: c.color
@@ -273,7 +337,7 @@ export struct WifiChannelCanvas {
     const maxLabels: number = Math.min(10, clusters.length);
     for (let i = 0; i < maxLabels; i++) {
       const item: LabelCluster = clusters[i];
-      const cx: number = Math.max(padL + 26, Math.min(w - padR - 26, xForChannel(item.channel)));
+      const cx: number = Math.max(padL + 26, Math.min(w - padR - 26, xForSlot(item.band, item.channel)));
       let ly: number = yForDbm(item.peakRssi) - 4;
 
       for (let attempt = 0; attempt < 4; attempt++) {
@@ -302,11 +366,11 @@ export struct WifiChannelCanvas {
     this.ctx.textAlign = 'center';
     this.ctx.textBaseline = 'top';
     const maxTicks: number = 9;
-    const step: number = axisChannels.length > maxTicks ? Math.ceil(axisChannels.length / maxTicks) : 1;
-    for (let i = 0; i < axisChannels.length; i++) {
-      if (i % step === 0 || i === axisChannels.length - 1) {
-        const ch: number = axisChannels[i];
-        this.ctx.fillText(ch.toString(), xForChannel(ch), baseY + 6);
+    const step: number = axisSlots.length > maxTicks ? Math.ceil(axisSlots.length / maxTicks) : 1;
+    for (let i = 0; i < axisSlots.length; i++) {
+      if (i % step === 0 || i === axisSlots.length - 1) {
+        const slot: AxisChannelSlot = axisSlots[i];
+        this.ctx.fillText(slot.label, xForSlot(slot.band, slot.channel), baseY + 6);
       }
     }
   }

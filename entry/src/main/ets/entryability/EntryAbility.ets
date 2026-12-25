@@ -16,7 +16,8 @@ export default class EntryAbility extends UIAbility {
       AppStorage.setOrCreate<boolean>('systemDarkMode', initDark);
       const envCallback: EnvironmentCallback = {
         onConfigurationUpdated(config: Configuration): void {
-          if (config.colorMode !== undefined && config.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
+          const mode: string = AppStorage.get<string>('pref_themeMode') ?? 'system';
+          if (mode === 'system' && config.colorMode !== undefined && config.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
             const nextDark: boolean = config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
             AppStorage.setOrCreate<boolean>('systemDarkMode', nextDark);
           }

@@ -230,7 +230,21 @@ export class SignalConverters {
     }
     const dots: string[] = value.split('.');
     if (dots.length === 4) {
-      return `${dots[0]}.${dots[1]}.*.*`;
+      let isIpv4: boolean = true;
+      for (let i = 0; i < 4; i++) {
+        if (!/^\d{1,3}$/.test(dots[i])) {
+          isIpv4 = false;
+          break;
+        }
+        const octet: number = Number(dots[i]);
+        if (octet < 0 || octet > 255) {
+          isIpv4 = false;
+          break;
+        }
+      }
+      if (isIpv4) {
+        return `${dots[0]}.${dots[1]}.*.*`;
+      }
     }
     if (value.length <= keepPrefix + 2) {
       return '****';
@@ -271,6 +285,9 @@ export class SignalConverters {
   }
 
   static formatTimeHms(timestampMs: number): string {
+    if (!Number.isFinite(timestampMs)) {
+      return '-';
+    }
     const d: Date = new Date(timestampMs);
     const hh: string = d.getHours().toString().padStart(2, '0');
     const mm: string = d.getMinutes().toString().padStart(2, '0');
@@ -279,6 +296,9 @@ export class SignalConverters {
   }
 
   static formatDateTime(timestampMs: number): string {
+    if (!Number.isFinite(timestampMs)) {
+      return '-';
+    }
     const d: Date = new Date(timestampMs);
     const yyyy: string = d.getFullYear().toString();
     const mo: string = (d.getMonth() + 1).toString().padStart(2, '0');

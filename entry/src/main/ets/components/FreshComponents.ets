@@ -164,7 +164,7 @@ export struct FreshPillChip {
 @Component
 export struct FreshSignalBars {
   @Prop bars: number = 0;
-  @Prop activeColor: string = '#0D9488';
+  @Prop activeColor: string = '#0B7A70';
   @Prop darkMode: boolean = false;
 
   private palette(): FreshPalette {

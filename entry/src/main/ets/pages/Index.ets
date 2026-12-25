@@ -22,6 +22,7 @@ import { WifiCollector } from '../services/WifiCollector';
 import { LocationGnssCollector } from '../services/LocationGnssCollector';
 import { DeviceInfoCollector } from '../services/DeviceInfoCollector';
 import { ExportResult, OfflineExporter } from '../utils/OfflineExporter';
+import { SignalConverters } from '../utils/SignalConverters';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { CellularView } from '../components/CellularView';
 import { WifiView } from '../components/WifiView';
@@ -32,7 +33,7 @@ import { DeviceView } from '../components/DeviceView';
 struct TopActionPill {
   @Prop label: string = '';
   @Prop active: boolean = false;
-  @Prop activeColor: string = '#0D9488';
+  @Prop activeColor: string = '#0B7A70';
   @Prop darkMode: boolean = false;
   onTap: () => void = () => {};
 
@@ -46,9 +47,10 @@ struct TopActionPill {
         .fontSize(12)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.active ? this.activeColor : this.palette().textSecondary)
+        .maxLines(1)
     }
-    .width(38)
-    .height(38)
+    .constraintSize({ minWidth: 38, minHeight: 38 })
+    .padding({ left: 6, right: 6, top: 4, bottom: 4 })
     .borderRadius(19)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.active ? this.palette().primarySoft : this.palette().subtleTile)
@@ -265,6 +267,11 @@ struct Index {
       this.locationCollector.stop();
     }
     this.privacyAccepted = false;
+    this.hasLocationPermission = false;
+    this.simSlots = [createEmptySimSlot(0), createEmptySimSlot(1)];
+    this.wifiState = createEmptyWifiState();
+    this.locationState = createEmptyLocationState();
+    this.deviceState = createEmptyDeviceState();
     this.showSettingsSheet = false;
     this.showNmeaSheet = false;
     this.showMetricGuide = false;
@@ -440,6 +447,9 @@ struct Index {
         }
         this.sampleAllOnce();
       } else {
+        if (this.locationCollector !== null) {
+          this.locationCollector.stop();
+        }
         this.showToast('未授予位置权限，可在系统设置中开启');
       }
     } catch (_err) {
@@ -595,21 +605,25 @@ struct Index {
 
   private setThemeMode(mode: string): void {
     this.themeMode = mode;
+    try {
+      AppStorage.setOrCreate<string>('pref_themeMode', mode);
+    } catch (_err) {
+      // Ignore outside UI runtime
+    }
     this.applyAppColorMode(mode);
+    let nextDark: boolean = this.resolveDarkMode(mode);
     if (mode === 'system') {
       const ctx: common.UIAbilityContext | null = this.getAbilityContext();
       if (ctx !== null && ctx.config !== undefined && ctx.config.colorMode !== undefined &&
         ctx.config.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
-        const nextSysDark: boolean = ctx.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
-        this.systemDarkMode = nextSysDark;
+        nextDark = ctx.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
         try {
-          AppStorage.setOrCreate<boolean>('systemDarkMode', nextSysDark);
+          AppStorage.setOrCreate<boolean>('systemDarkMode', nextDark);
         } catch (_err) {
           // Ignore outside UI runtime
         }
       }
     }
-    const nextDark: boolean = this.resolveDarkMode(mode);
     this.updateSettings(
       this.settings.refreshIntervalSec,
       nextDark,
@@ -698,9 +712,10 @@ struct Index {
       this.showToast('尚未获取到有效经纬度');
       return;
     }
-    const text: string = `${this.locationState.longitude.toFixed(6)}, ${this.locationState.latitude.toFixed(6)}`;
+    const mask: boolean = this.settings.privacyMaskEnabled;
+    const text: string = `${SignalConverters.maskCoordinate(this.locationState.longitude, mask)}, ${SignalConverters.maskCoordinate(this.locationState.latitude, mask)}`;
     const res: ExportResult = await OfflineExporter.copyToPasteboard(text);
-    this.showToast(res.success ? `已复制坐标: ${text}` : res.message);
+    this.showToast(res.success ? `已复制坐标${mask ? '（已脱敏）' : ''}: ${text}` : res.message);
   }
 
   private async handleCopyNmea(): Promise<void> {
@@ -1166,6 +1181,15 @@ struct Index {
               .backgroundColor(this.palette().subtleTile)
 
             Text('3. 本地导出与脱敏保护\n仅当您主动点击「导出 TXT」或「复制」时，报告文本才会写入您选择的本地文件或系统剪贴板；开启顶部「隐」隐私遮罩后可对经纬度、IP、路由 MAC 与小区号自动脱敏。')
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor(this.palette().textPrimary)
+              .width('100%')
+              .padding(10)
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+
+            Text('4. 您的权利与联系方式\n• 可随时在「设置 → 隐私声明与权限使用说明」中撤回同意并退出，或在系统「设置 → 应用和元服务 → 清讯信号 → 权限」关闭位置权限。\n• 开发者：清讯信号（antigeneeal394） · 更新日期：2026年12月23日\n• 反馈入口：github.com/antigeneeal394/SignalDetection/issues（纯离线应用不含内嵌网页）')
               .fontSize(12)
               .lineHeight(18)
               .fontColor(this.palette().textPrimary)

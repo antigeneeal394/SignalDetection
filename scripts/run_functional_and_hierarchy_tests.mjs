@@ -469,7 +469,7 @@ export class CanvasRunner {
   maxValue: number = -60;
   gridLevels: number[] = [-65, -90, -115];
   unit: string = 'dBm';
-  accentColor: string = '#0D9488';
+  accentColor: string = '#0B7A70';
   satellites: any[] = [];
   run() { this.draw(); }
 ${lines.join('\n')}
@@ -538,6 +538,11 @@ try {
       assert.equal(storageMap.get('systemDarkMode'), false);
       mocks.envListener.onConfigurationUpdated({ colorMode: 0 });
       assert.equal(storageMap.get('systemDarkMode'), true);
+      // Manual theme override must NOT pollute systemDarkMode
+      storageMap.set('pref_themeMode', 'dark');
+      mocks.envListener.onConfigurationUpdated({ colorMode: 1 });
+      assert.equal(storageMap.get('systemDarkMode'), true, 'App-driven override must not overwrite systemDarkMode');
+      storageMap.set('pref_themeMode', 'system');
 
       // Window stage lifecycle
       const fakeWin = {
@@ -715,6 +720,18 @@ try {
       assert.equal(state.connected.rssi, null, 'RSSI -127 sentinel must sanitize to null');
       assert.equal(state.history.length, 1, 'Invalid RSSI must not pollute trend history');
       assert.ok(prevHistLen === 32);
+
+      // Placeholder BSSID must NOT match scan APs or retain history across SSID changes
+      mocks.wifi.scanList = [
+        { ssid: 'Other', bssid: '00:00:00:00:00:00', rssi: -55, frequency: 5180, channelWidth: 2, supportedWifiCategory: 2, securityType: 1, capabilities: '' }
+      ];
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, ssid: 'NetA', bssid: '00:00:00:00:00:00', rssi: -55 };
+      const netA = await collector.collect(createEmptyWifiState(), true);
+      assert.equal(netA.connected.securityType, '-', 'Placeholder zero MAC must not match scan securityType');
+      assert.equal(netA.history.length, 1);
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, ssid: 'NetB', bssid: '00:00:00:00:00:00', rssi: -62 };
+      const netB = await collector.collect(netA, false);
+      assert.equal(netB.history.length, 1, 'Switching SSID with placeholder BSSID must reset RSSI history');
 
       // Disconnecting clears stale history
       mocks.wifi.connected = false;
@@ -975,6 +992,7 @@ try {
         { ssid: 'Alpha', bssid: '11:22:33:44:55:02', rssi: -55, frequencyMhz: 2412, channel: 1, bandwidthMhz: 40, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
         { ssid: 'NanRssi', bssid: '11:22:33:44:55:03', rssi: Number.NaN, frequencyMhz: 2437, channel: 6, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
         { ssid: 'Beta-5G-LongNetworkName', bssid: 'aa:bb:cc:dd:ee:01', rssi: -62, frequencyMhz: 5180, channel: 36, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
+        { ssid: 'SixG-Ch1', bssid: 'aa:bb:cc:dd:ee:03', rssi: -58, frequencyMhz: 5955, channel: 1, bandwidthMhz: 160, wifiStandard: 7, band: WifiBandFilter.BAND_6G, securityLabel: 'WPA3' },
         { ssid: '', bssid: 'aa:bb:cc:dd:ee:02', rssi: -71, frequencyMhz: 6115, channel: 33, bandwidthMhz: 160, wifiStandard: 7, band: WifiBandFilter.BAND_6G, securityLabel: 'WPA3' }
       ];
       for (const band of [WifiBandFilter.ALL, WifiBandFilter.BAND_24G, WifiBandFilter.BAND_5G, WifiBandFilter.BAND_6G]) {
@@ -1028,6 +1046,7 @@ try {
 import { FreshTheme } from './entry/src/main/ets/theme/FreshTheme.ts';
 import { createEmptySimSlot, createEmptyWifiState, createEmptyLocationState, createEmptyDeviceState, createDefaultSettings } from './entry/src/main/ets/model/SignalModels.ts';
 import { OfflineExporter } from './entry/src/main/ets/utils/OfflineExporter.ts';
+import { SignalConverters } from './entry/src/main/ets/utils/SignalConverters.ts';
 import { ConfigurationConstant } from './kits/ability.ts';
 const AppTab = { CELLULAR: 0, WIFI: 1, LOCATION: 2, DEVICE: 3 };
 const CellularMetricType = { RSRP: 'RSRP' };
@@ -1123,7 +1142,7 @@ ${body}
       assert.equal(app.simSlots[0].carrierName, 'Synced');
       app.isSampling = false;
 
-      // Mid-flight withdrawal discards async snapshot instead of writing post-withdrawal data
+      // Mid-flight withdrawal clears in-memory state and discards async snapshot
       let releaseSlots;
       t.collectSlots = () => new Promise((res) => { releaseSlots = res; });
       const prevWithdrawStops = t.locStopCalls;
@@ -1135,6 +1154,7 @@ ${body}
       releaseSlots([createEmptySimSlot(0), createEmptySimSlot(1)].map((s) => ({ ...s, carrierName: 'LeakedAfterWithdraw' })));
       await pendingSample;
       assert.equal(app.privacyAccepted, false);
+      assert.equal(app.hasLocationPermission, false);
       assert.equal(app.showSettingsSheet, false);
       assert.equal(app.showNmeaSheet, false);
       assert.equal(app.showMetricGuide, false);
@@ -1142,17 +1162,19 @@ ${body}
       assert.equal(t.locStopCalls, prevWithdrawStops + 1, 'withdrawPrivacyConsentAndExit must stop locationCollector');
       assert.equal(t.terminated, 1);
       assert.equal(storageMap.get('pref_privacyAccepted'), false);
-      assert.equal(app.simSlots[0].carrierName, 'Synced', 'Post-withdrawal async result must be discarded');
+      assert.equal(app.simSlots[0].carrierName, '未插卡', 'Withdrawal must clear in-memory data and discard async snapshot');
 
       // Permission request ignored when privacy not accepted
       await app.requestLocationPermission();
       assert.equal(app.hasLocationPermission, false);
 
-      // Re-accept & test permission deny (dialogShown=true) -> stays false
+      // Re-accept & test permission deny (dialogShown=true) -> stays false & stops collector
       t.collectSlots = async (prev) => prev;
       app.acceptPrivacyPolicy();
+      const prevDenyStops = t.locStopCalls;
       await app.requestLocationPermission();
       assert.equal(app.hasLocationPermission, false);
+      assert.ok(t.locStopCalls > prevDenyStops);
 
       // dialogShown=false -> falls back to requestPermissionOnSetting -> granted
       t.atManager.requestPermissionsFromUser = async () => ({ authResults: [-1, -1], dialogShownResults: [false, false] });
@@ -1202,11 +1224,13 @@ ${body}
       app.setThemeMode('dark');
       assert.equal(app.themeMode, 'dark');
       assert.equal(app.settings.darkMode, true);
-      app.systemDarkMode = true; // simulate stale cached flag from setColorMode(DARK) callback
+      assert.equal(storageMap.get('pref_themeMode'), 'dark');
+      storageMap.set('systemDarkMode', true); // simulate stale cached flag
       t.ctx.config.colorMode = 1; // actual system colorMode is LIGHT
       app.setThemeMode('system');
       assert.equal(app.themeMode, 'system');
-      assert.equal(app.systemDarkMode, false, 'Reverting to system must refresh systemDarkMode from ctx.config.colorMode');
+      assert.equal(storageMap.get('pref_themeMode'), 'system');
+      assert.equal(storageMap.get('systemDarkMode'), false, 'Reverting to system must refresh AppStorage systemDarkMode from ctx.config.colorMode');
       assert.equal(app.settings.darkMode, false);
 
       // toggleDarkMode, togglePrivacyMask, updateRefreshInterval
@@ -1219,10 +1243,13 @@ ${body}
       assert.equal(app.settings.refreshIntervalSec, 5);
       app.stopPollingTimer();
 
-      // Coordinates copy (null vs valid)
+      // Coordinates copy respects privacyMaskEnabled
       await app.handleCopyCoordinates();
       assert.equal(mocks.exp.pasteData, null);
       app.locationState = { ...createEmptyLocationState(), longitude: 116.3971234, latitude: 39.9085678 };
+      await app.handleCopyCoordinates();
+      assert.equal(mocks.exp.pasteData.text, '116.******, 39.******');
+      app.togglePrivacyMask();
       await app.handleCopyCoordinates();
       assert.equal(mocks.exp.pasteData.text, '116.397123, 39.908568');
 
@@ -1246,6 +1273,7 @@ ${body}
 
     await test('Exhaustive static guards: ForEach keys, FlexWrap pills, minHeight buttons, skyplot dark ink & doc sync', async () => {
       const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      const abilitySrc = read('entry/src/main/ets/entryability/EntryAbility.ets');
       const cellSrc = read('entry/src/main/ets/components/CellularView.ets');
       const wifiSrc = read('entry/src/main/ets/components/WifiView.ets');
       const locSrc = read('entry/src/main/ets/components/LocationView.ets');
@@ -1257,18 +1285,25 @@ ${body}
       const guideSrc = read('docs/RELEASE_AND_APPGALLERY_GUIDE.md');
       const appJson = fs.readFileSync(path.join(REPO_ROOT, 'AppScope/app.json5'), 'utf8');
 
+      // EntryAbility ignores app-driven setColorMode override callbacks
+      assert.ok(abilitySrc.includes("AppStorage.get<string>('pref_themeMode') ?? 'system'"));
+
       // Dynamic & darkMode-aware ForEach keys
       assert.ok(cellSrc.includes('this.selectedSimSlot === slot.slotIndex}_${this.darkMode'));
       assert.ok(cellSrc.includes('nc.rsrp}_${nc.rsrq}_${nc.rssi}_${this.darkMode'));
       assert.ok(wifiSrc.includes('band_${b}_${this.bandFilter === b}_${this.darkMode}'));
-      assert.ok(wifiSrc.includes('ap.rssi}_${this.privacyMask}_${this.darkMode}'));
-      assert.ok(wifiSrc.includes('node.rssi}_${this.privacyMask}_${this.darkMode}'));
-      assert.ok(wifiSrc.includes('grp.nodes.length}_${this.privacyMask}_${this.darkMode}'));
+      assert.ok(wifiSrc.includes('${ap.band}_${ap.wifiStandard}_${ap.frequencyMhz}'));
+      assert.ok(wifiSrc.includes('${node.bssid}_${node.wifiStandard}_${node.frequencyMhz}'));
+      assert.ok(wifiSrc.includes('grp.nodes.map('));
       assert.ok(locSrc.includes('item.used}_${item.total}_${this.darkMode'));
-      assert.ok(locSrc.includes('sat.elevationDeg.toFixed(0)}_${this.darkMode'));
+      assert.ok(locSrc.includes('sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1)'));
       assert.ok(indexSrc.includes('sec_${sec}_${this.settings.refreshIntervalSec === sec}_${this.settings.darkMode}'));
       assert.ok(indexSrc.includes('theme_${mode}_${this.themeMode === mode}_${this.settings.darkMode}'));
       assert.ok(indexSrc.includes('entry.sentence.slice(-6)}_${this.settings.darkMode}'));
+
+      // Large-font badge sizing (no fixed circle clipping)
+      assert.ok(indexSrc.includes('constraintSize({ minWidth: 38, minHeight: 38 })'));
+      assert.ok(wifiSrc.includes('constraintSize({ minWidth: 22, minHeight: 22 })'));
 
       // FlexWrap on SettingsSheetBuilder, WifiView band/action chips, and LocationView satellite filters
       const settingsSrc = indexSrc.slice(indexSrc.indexOf('SettingsSheetBuilder()'), indexSrc.indexOf('NmeaSheetBuilder()'));
@@ -1283,13 +1318,18 @@ ${body}
       assert.ok(wifiSrc.includes('refreshIntervalSec: this.refreshIntervalSec'));
       assert.ok(indexSrc.includes('refreshIntervalSec: this.settings.refreshIntervalSec'));
 
-      // DeviceView unavailable/health/SDK version guards
+      // DeviceView unavailable/health/SDK version/storage guards
       assert.ok(devSrc.includes("if (this.device.battery.status === '-') return this.palette().textMuted"));
       assert.ok(devSrc.includes("this.device.system.sdkApiVersion > 0 ? `${this.device.system.sdkApiVersion}` : '-'"));
       assert.ok(devSrc.includes("this.device.battery.status === '-' ? '待采集'"));
+      assert.ok(devSrc.includes('this.device.hardware.storageTotalGb > 0'));
+      assert.ok(devSrc.includes("this.device.battery.status !== '-' && this.device.battery.voltageVolts > 0"));
 
       // CellularView avoids '- · CA'
       assert.ok(cellSrc.includes(": 'CA')"));
+
+      // In-app PrivacyPolicyOverlay includes developer/contact/withdrawal info
+      assert.ok(indexSrc.includes('4. 您的权利与联系方式') && indexSrc.includes('github.com/antigeneeal394/SignalDetection/issues'));
 
       // Zero fixed .height(38|40|42|44|46) directly on Button(...) calls
       for (const rel of [
@@ -1305,18 +1345,21 @@ ${body}
         }
       }
 
-      // Dark-mode skyplot contrast, NaN guard & responsive aspectRatio(1)
+      // Dark-mode skyplot contrast, NaN guard, 3-digit SVID radius & responsive aspectRatio(1)
       assert.ok(skySrc.includes("this.darkMode ? '#0B1517' : '#FFFFFF'"));
       assert.ok(skySrc.includes('Number.isFinite(sat.elevationDeg)'));
+      assert.ok(skySrc.includes('sat.svid >= 100'));
       assert.ok(skySrc.includes('.aspectRatio(1)'));
 
-      // WifiChannelCanvas uses FreshTheme.channelColors rather than static CHANNEL_CURVE_COLORS
+      // WifiChannelCanvas separates 2.4G/5G/6G slots and clamps bezier control points
       assert.ok(!chSrc.includes('CHANNEL_CURVE_COLORS'));
       assert.ok(chSrc.includes('FreshTheme.channelColors(this.darkMode)'));
       assert.ok(chSrc.includes('Number.isFinite(ap.rssi)'));
+      assert.ok(chSrc.includes('6G-${ch}') && chSrc.includes('clampX('));
 
-      // Privacy HTML supports dark mode and clickable issues link
+      // Privacy HTML supports dark mode, AA light tokens, and clickable issues link
       assert.ok(privacyHtml.includes('prefers-color-scheme: dark'));
+      assert.ok(privacyHtml.includes('--primary: #0B7A70') && privacyHtml.includes('--muted: #527073'));
       assert.ok(privacyHtml.includes('<a href="https://github.com/antigeneeal394/SignalDetection/issues"'));
 
       // Release guide sync matches AppScope/app.json5 versionCode

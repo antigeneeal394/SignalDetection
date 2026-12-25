@@ -68,8 +68,8 @@ struct WifiStandardBadge {
         .fontWeight(FontWeight.Bold)
         .fontColor(this.badgeFg())
     }
-    .width(22)
-    .height(22)
+    .constraintSize({ minWidth: 22, minHeight: 22 })
+    .padding({ left: 4, right: 4, top: 2, bottom: 2 })
     .borderRadius(11)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.badgeBg())
@@ -520,7 +520,7 @@ export struct WifiView {
                 .padding({ top: 9, bottom: 9 })
                 .alignItems(VerticalAlign.Center)
               }
-            }, (ap: WifiAccessPoint, idx: number) => `mac_${idx}_${ap.bssid}_${ap.ssid}_${ap.frequencyMhz}_${ap.channel}_${ap.bandwidthMhz}_${ap.rssi}_${this.privacyMask}_${this.darkMode}`)
+            }, (ap: WifiAccessPoint, idx: number) => `mac_${idx}_${ap.bssid}_${ap.ssid}_${ap.band}_${ap.wifiStandard}_${ap.frequencyMhz}_${ap.channel}_${ap.bandwidthMhz}_${ap.rssi}_${this.privacyMask}_${this.darkMode}`)
           } else {
             ForEach(this.groupedAps(), (grp: WifiApGroup, gIdx: number) => {
               Column({ space: 6 }) {
@@ -599,7 +599,7 @@ export struct WifiView {
                           .maxLines(1)
                       }
                       .width('100%')
-                    }, (node: WifiAccessPoint, nIdx: number) => `node_${nIdx}_${node.bssid}_${node.frequencyMhz}_${node.channel}_${node.bandwidthMhz}_${node.rssi}_${this.privacyMask}_${this.darkMode}`)
+                    }, (node: WifiAccessPoint, nIdx: number) => `node_${nIdx}_${node.bssid}_${node.wifiStandard}_${node.frequencyMhz}_${node.channel}_${node.bandwidthMhz}_${node.rssi}_${this.privacyMask}_${this.darkMode}`)
                   }
                   .width('100%')
                   .padding({ left: 10, right: 10, top: 7, bottom: 7 })
@@ -609,7 +609,7 @@ export struct WifiView {
               }
               .width('100%')
               .padding({ top: 8, bottom: 4 })
-            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}_${grp.displayName}_${grp.primaryAp.bssid}_${grp.primaryAp.rssi}_${grp.nodes.length}_${this.privacyMask}_${this.darkMode}`)
+            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}_${grp.displayName}_${grp.primaryAp.bssid}_${grp.primaryAp.wifiStandard}_${grp.primaryAp.rssi}_${grp.nodes.map((n: WifiAccessPoint) => `${n.bssid}:${n.rssi}:${n.channel}:${n.wifiStandard}`).join('|')}_${this.privacyMask}_${this.darkMode}`)
           }
         }
         .width('100%')

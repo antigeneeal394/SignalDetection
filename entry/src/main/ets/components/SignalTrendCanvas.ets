@@ -12,7 +12,7 @@ export struct SignalTrendCanvas {
   @Prop @Watch('onRedrawNeeded') maxValue: number = -60;
   @Prop @Watch('onRedrawNeeded') gridLevels: number[] = [-65, -90, -115];
   @Prop @Watch('onRedrawNeeded') unit: string = 'dBm';
-  @Prop @Watch('onRedrawNeeded') accentColor: string = '#0D9488';
+  @Prop @Watch('onRedrawNeeded') accentColor: string = '#0B7A70';
   @Prop @Watch('onRedrawNeeded') darkMode: boolean = false;
   @Prop @Watch('onRedrawNeeded') refreshIntervalSec: number = 2;
 

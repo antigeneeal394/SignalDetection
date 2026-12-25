@@ -76,14 +76,14 @@ export const DARK_PALETTE: FreshPalette = {
 };
 
 export const CHANNEL_CURVE_COLORS: string[] = [
-  '#0D9488',
-  '#0284C7',
-  '#10B981',
-  '#F59E0B',
-  '#8B5CF6',
-  '#F43F5E',
-  '#06B6D4',
-  '#EC4899'
+  '#0B7A70',
+  '#0369A1',
+  '#047857',
+  '#B45309',
+  '#6D28D9',
+  '#BE123C',
+  '#0E7490',
+  '#BE185D'
 ];
 
 export const CHANNEL_CURVE_COLORS_DARK: string[] = [
@@ -154,13 +154,14 @@ export class FreshTheme {
   }
 
   static hexToRgba(hex: string, alpha: number): string {
+    const safeAlpha: number = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 1;
     const clean: string = hex.replace('#', '');
     if (!/^[0-9A-Fa-f]{6}$/.test(clean)) {
-      return `rgba(13, 148, 136, ${alpha})`;
+      return `rgba(11, 122, 112, ${safeAlpha})`;
     }
     const r: number = parseInt(clean.slice(0, 2), 16);
     const g: number = parseInt(clean.slice(2, 4), 16);
     const b: number = parseInt(clean.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    return `rgba(${r}, ${g}, ${b}, ${safeAlpha})`;
   }
 }
