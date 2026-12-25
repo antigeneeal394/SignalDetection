@@ -119,6 +119,28 @@ export class LocationGnssCollector {
     this.onUpdate(this.currentState);
   }
 
+  refreshLocationServiceEnabled(): void {
+    const enabled: boolean = this.checkLocationEnabled();
+    if (enabled !== this.currentState.locationServiceEnabled) {
+      this.currentState = {
+        coordinateType: this.currentState.coordinateType,
+        longitude: this.currentState.longitude,
+        latitude: this.currentState.latitude,
+        provider: this.currentState.provider,
+        accuracyMeters: this.currentState.accuracyMeters,
+        altitudeMeters: this.currentState.altitudeMeters,
+        bearingDeg: this.currentState.bearingDeg,
+        speedMps: this.currentState.speedMps,
+        gnssHardware: this.currentState.gnssHardware,
+        fixTimestampMs: this.currentState.fixTimestampMs,
+        locationServiceEnabled: enabled,
+        satellites: this.currentState.satellites,
+        nmeaLogs: this.currentState.nmeaLogs
+      };
+      this.onUpdate(this.currentState);
+    }
+  }
+
   private applyLocation(loc: geoLocationManager.Location): void {
     if (!Number.isFinite(loc.longitude) || !Number.isFinite(loc.latitude)) {
       return;

@@ -213,38 +213,55 @@ export class SignalConverters {
     return `${Math.round(normalized)}° ${labels[idx]}`;
   }
 
+  private static isIpv4Address(val: string): boolean {
+    const dots: string[] = val.split('.');
+    if (dots.length !== 4) {
+      return false;
+    }
+    for (let i = 0; i < 4; i++) {
+      if (!/^\d{1,3}$/.test(dots[i])) {
+        return false;
+      }
+      const octet: number = Number(dots[i]);
+      if (octet < 0 || octet > 255) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static isIpv6Address(val: string): boolean {
+    return val.indexOf(':') >= 0 && /^[0-9A-Fa-f:%.\-_]+$/.test(val) && val.split(':').length >= 3;
+  }
+
   static maskIfPrivate(value: string, privacyEnabled: boolean, keepPrefix: number = 2): string {
     if (!privacyEnabled || value === '-' || value.trim().length === 0) {
       return value;
     }
     if (value.indexOf(',') >= 0) {
       const parts: string[] = value.split(',');
-      const maskedParts: string[] = [];
+      let allIps: boolean = true;
       for (let i = 0; i < parts.length; i++) {
-        maskedParts.push(SignalConverters.maskIfPrivate(parts[i].trim(), true, keepPrefix));
+        const trimmed: string = parts[i].trim();
+        if (trimmed.length === 0 || (!SignalConverters.isIpv4Address(trimmed) && !SignalConverters.isIpv6Address(trimmed))) {
+          allIps = false;
+          break;
+        }
       }
-      return maskedParts.join(', ');
+      if (allIps) {
+        const maskedParts: string[] = [];
+        for (let i = 0; i < parts.length; i++) {
+          maskedParts.push(SignalConverters.maskIfPrivate(parts[i].trim(), true, keepPrefix));
+        }
+        return maskedParts.join(', ');
+      }
     }
     if (/^[0-9A-Fa-f:]{12,}$/.test(value) && value.indexOf(':') >= 0) {
       return `${value.slice(0, 5)}:**:**:${value.slice(value.length - 2)}`;
     }
-    const dots: string[] = value.split('.');
-    if (dots.length === 4) {
-      let isIpv4: boolean = true;
-      for (let i = 0; i < 4; i++) {
-        if (!/^\d{1,3}$/.test(dots[i])) {
-          isIpv4 = false;
-          break;
-        }
-        const octet: number = Number(dots[i]);
-        if (octet < 0 || octet > 255) {
-          isIpv4 = false;
-          break;
-        }
-      }
-      if (isIpv4) {
-        return `${dots[0]}.${dots[1]}.*.*`;
-      }
+    if (SignalConverters.isIpv4Address(value)) {
+      const dots: string[] = value.split('.');
+      return `${dots[0]}.${dots[1]}.*.*`;
     }
     if (value.length <= keepPrefix + 2) {
       return '****';
@@ -264,21 +281,22 @@ export class SignalConverters {
     return dotIdx > 0 ? `${formatted.slice(0, dotIdx)}.******` : '***.******';
   }
 
-  static carrierBrandTag(carrierName: string, mnc: string): string {
+  static carrierBrandTag(carrierName: string, mnc: string, mcc: string = '460'): string {
     const lower: string = carrierName.toLowerCase();
+    const isChinaMcc: boolean = mcc === '460' || mcc === '';
     if (lower.indexOf('移动') >= 0 || lower.indexOf('cmcc') >= 0 || lower.indexOf('china mobile') >= 0 ||
-      mnc === '00' || mnc === '02' || mnc === '04' || mnc === '07' || mnc === '08') {
+      (isChinaMcc && (mnc === '00' || mnc === '02' || mnc === '04' || mnc === '07' || mnc === '08'))) {
       return '移动';
     }
     if (lower.indexOf('联通') >= 0 || lower.indexOf('unicom') >= 0 ||
-      mnc === '01' || mnc === '06' || mnc === '09') {
+      (isChinaMcc && (mnc === '01' || mnc === '06' || mnc === '09'))) {
       return '联通';
     }
     if (lower.indexOf('电信') >= 0 || lower.indexOf('telecom') >= 0 ||
-      mnc === '03' || mnc === '05' || mnc === '11') {
+      (isChinaMcc && (mnc === '03' || mnc === '05' || mnc === '11'))) {
       return '电信';
     }
-    if (lower.indexOf('广电') >= 0 || lower.indexOf('broadnet') >= 0 || mnc === '15') {
+    if (lower.indexOf('广电') >= 0 || lower.indexOf('broadnet') >= 0 || (isChinaMcc && mnc === '15')) {
       return '广电';
     }
     return 'SIM';

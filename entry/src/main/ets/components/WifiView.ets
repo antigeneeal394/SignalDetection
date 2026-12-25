@@ -207,10 +207,10 @@ export struct WifiView {
               // Phone
               Column({ space: 3 }) {
                 Column() {
-                  Text('本机').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().primary)
+                  Text('本机').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().primary).maxLines(1)
                 }
-                .width(36)
-                .height(36)
+                .constraintSize({ minWidth: 36, minHeight: 36 })
+                .padding({ left: 6, right: 6, top: 4, bottom: 4 })
                 .borderRadius(18)
                 .justifyContent(FlexAlign.Center)
                 .backgroundColor(this.palette().primarySoft)
@@ -274,9 +274,10 @@ export struct WifiView {
                     .fontSize(11)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.palette().secondary)
+                    .maxLines(1)
                 }
-                .width(36)
-                .height(36)
+                .constraintSize({ minWidth: 36, minHeight: 36 })
+                .padding({ left: 6, right: 6, top: 4, bottom: 4 })
                 .borderRadius(18)
                 .justifyContent(FlexAlign.Center)
                 .backgroundColor(this.palette().secondarySoft)

@@ -144,7 +144,7 @@ export class CellularCollector {
     let carrierName: string = `卡槽 ${slotIndex + 1}`;
     let plmn: string = '';
     let isRoaming: boolean = false;
-    let regStateLabel: string = '正常服务';
+    let regStateLabel: string = '未注册';
     let dataNetType: string = '-';
     let cellType: string = '-';
     let nsaStatus: string = '-';

@@ -105,8 +105,7 @@ export class WifiCollector {
         return 7; // WIFI7_PLUS
       default:
         if (freqMhz >= 5925) return 6;
-        if (freqMhz >= 4900) return 5;
-        return 4;
+        return 0;
     }
   }
 

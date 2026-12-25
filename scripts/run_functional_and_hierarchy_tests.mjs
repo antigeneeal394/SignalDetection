@@ -625,6 +625,7 @@ try {
       assert.equal(safe.length, 2);
       assert.equal(safe[0].isDefaultData, false, 'Failed default slot lookup must fallback to -1');
       assert.equal(safe[1].isDefaultData, false);
+      assert.equal(safe[0].regStateLabel, '未注册', 'Failed getNetworkState must NOT fabricate 正常服务');
 
       // Multi-entry signals array: prefer valid 5G NR entry over invalid index-0 LTE entry
       mocks.cellular.throwOn.netState = false;
@@ -686,7 +687,9 @@ try {
       assert.equal(mocks.wifi.scanCalls, 1);
       assert.equal(state.scanResults.length, 2);
       assert.equal(state.scanResults[0].ssid, 'Home-5G');
+      assert.equal(state.scanResults[0].wifiStandard, 6);
       assert.equal(state.scanResults[1].ssid, 'WeakAP');
+      assert.equal(state.scanResults[1].wifiStandard, 0, 'Unknown supportedWifiCategory on 2.4G must NOT fabricate Wi-Fi 4');
       assert.equal(state.connected.securityType, 'WPA3-SAE');
 
       // WifiStandard=7 is 802.11AD (WiGig), NOT Wi-Fi 7!
@@ -809,6 +812,14 @@ try {
       assert.equal(latest.nmeaLogs.length, 0);
       assert.equal(latest.satellites.length, 3);
       assert.equal(latest.latitude, 39.908);
+
+      // refreshLocationServiceEnabled propagates system Location switch toggles
+      mocks.loc.enabled = false;
+      collector.refreshLocationServiceEnabled();
+      assert.equal(latest.locationServiceEnabled, false);
+      mocks.loc.enabled = true;
+      collector.refreshLocationServiceEnabled();
+      assert.equal(latest.locationServiceEnabled, true);
 
       collector.stop();
       assert.equal(mocks.loc.listeners.locationChange.length, 0);
@@ -1076,6 +1087,7 @@ class LocationGnssCollector {
   start() { globalThis.__INDEX_TEST__.locStartCalls++; }
   stop() { globalThis.__INDEX_TEST__.locStopCalls++; }
   clearNmea() { globalThis.__INDEX_TEST__.locClearCalls++; }
+  refreshLocationServiceEnabled() { globalThis.__INDEX_TEST__.locRefreshCalls = (globalThis.__INDEX_TEST__.locRefreshCalls || 0) + 1; }
 }
 export class IndexHarness {
   getUIContext() {
@@ -1233,7 +1245,12 @@ ${body}
       const app = new IndexHarness();
       app.loadPersistedPreferences();
       app.privacyAccepted = true;
-      app.locationCollector = { start() {}, stop() {}, clearNmea() { t.locClearCalls++; } };
+      app.locationCollector = {
+        start() {},
+        stop() {},
+        clearNmea() { t.locClearCalls++; },
+        refreshLocationServiceEnabled() { t.locRefreshCalls = (t.locRefreshCalls || 0) + 1; }
+      };
 
       // Force dark -> then revert to system while system config is LIGHT (must NOT stick on stale dark!)
       app.setThemeMode('dark');
@@ -1259,7 +1276,7 @@ ${body}
       app.updateRefreshInterval(5);
       assert.equal(app.settings.refreshIntervalSec, 5);
 
-      // onPageShow must reapply keepScreenOn to mainWindow
+      // onPageShow must reapply keepScreenOn to mainWindow and refresh locationServiceEnabled
       const keepCalls = [];
       storageMap.set('mainWindow', {
         async setWindowSystemBarProperties() {},
@@ -1268,6 +1285,7 @@ ${body}
       app.settings = { ...app.settings, keepScreenOn: true };
       app.onPageShow();
       assert.deepEqual(keepCalls, [true], 'onPageShow must reapply keepScreenOn to mainWindow');
+      assert.equal(t.locRefreshCalls, 1, 'onPageShow must refresh locationServiceEnabled');
       storageMap.delete('mainWindow');
       app.stopPollingTimer();
 
@@ -1354,6 +1372,14 @@ ${body}
       assert.ok(devSrc.includes("this.device.battery.status !== '-' && this.device.battery.voltageVolts > 0"));
       assert.ok(devSrc.includes("if (this.device.battery.status === '充电禁用') return this.palette().fair"));
       assert.ok(devSrc.includes("if (this.device.battery.status === '充电禁用') return this.palette().fairBg"));
+      assert.ok(devSrc.includes("if (this.device.battery.status === '充电中' || this.device.battery.status === '已充满') return this.palette().excellentBg"));
+      assert.ok(devSrc.includes('constraintSize({ minWidth: 42, minHeight: 42 })'));
+      assert.ok(cellSrc.includes('constraintSize({ minWidth: 48, minHeight: 48 })'));
+      assert.ok(cellSrc.includes('this.currentSlot().mcc'));
+      assert.ok(wifiSrc.includes('constraintSize({ minWidth: 36, minHeight: 36 })'));
+      assert.ok(locSrc.includes('GnssConstellation.SBAS, GnssConstellation.OTHER'));
+      assert.ok(chSrc.includes('minTickGap'));
+      assert.ok(indexSrc.includes('if (v !== this.settings.keepScreenOn)'));
 
       // CellularView avoids '- · CA'
       assert.ok(cellSrc.includes(": 'CA')"));

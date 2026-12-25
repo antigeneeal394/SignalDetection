@@ -322,6 +322,9 @@ struct Index {
       return;
     }
     this.checkLocationPermission();
+    if (!this.settings.isFrozen && this.locationCollector !== null) {
+      this.locationCollector.refreshLocationServiceEnabled();
+    }
     this.restartPollingTimer();
   }
 
@@ -472,6 +475,9 @@ struct Index {
         this.simSlots = nextSlots;
         this.wifiState = nextWifi;
         this.deviceState = realDevice;
+        if (this.locationCollector !== null) {
+          this.locationCollector.refreshLocationServiceEnabled();
+        }
       }
     } finally {
       this.isSampling = false;
@@ -856,7 +862,9 @@ struct Index {
           checked: this.settings.keepScreenOn,
           darkMode: this.settings.darkMode,
           onToggleChange: (v: boolean) => {
-            this.updateKeepScreenOn(v);
+            if (v !== this.settings.keepScreenOn) {
+              this.updateKeepScreenOn(v);
+            }
           }
         })
 

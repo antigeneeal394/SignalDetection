@@ -367,10 +367,18 @@ export struct WifiChannelCanvas {
     this.ctx.textBaseline = 'top';
     const maxTicks: number = 9;
     const step: number = axisSlots.length > maxTicks ? Math.ceil(axisSlots.length / maxTicks) : 1;
+    const lastIdx: number = axisSlots.length - 1;
+    const lastTickX: number = lastIdx >= 0 ? xForSlot(axisSlots[lastIdx].band, axisSlots[lastIdx].channel) : 0;
+    const minTickGap: number = 30;
+    let prevTickX: number = -9999;
     for (let i = 0; i < axisSlots.length; i++) {
-      if (i % step === 0 || i === axisSlots.length - 1) {
-        const slot: AxisChannelSlot = axisSlots[i];
-        this.ctx.fillText(slot.label, xForSlot(slot.band, slot.channel), baseY + 6);
+      const slot: AxisChannelSlot = axisSlots[i];
+      const tx: number = xForSlot(slot.band, slot.channel);
+      if (i === lastIdx) {
+        this.ctx.fillText(slot.label, tx, baseY + 6);
+      } else if (i % step === 0 && tx - prevTickX >= minTickGap && lastTickX - tx >= minTickGap) {
+        this.ctx.fillText(slot.label, tx, baseY + 6);
+        prevTickX = tx;
       }
     }
   }

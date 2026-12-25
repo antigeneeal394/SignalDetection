@@ -230,17 +230,18 @@ export struct CellularView {
             // Carrier badge
             Column() {
               Text(this.currentSlot().hasSim
-                ? SignalConverters.carrierBrandTag(this.currentSlot().carrierName, this.currentSlot().mnc)
+                ? SignalConverters.carrierBrandTag(this.currentSlot().carrierName, this.currentSlot().mnc, this.currentSlot().mcc)
                 : '空')
                 .fontSize(15)
                 .fontWeight(FontWeight.Bold)
-                .fontColor(this.brandFg(SignalConverters.carrierBrandTag(this.currentSlot().carrierName, this.currentSlot().mnc)))
+                .fontColor(this.brandFg(SignalConverters.carrierBrandTag(this.currentSlot().carrierName, this.currentSlot().mnc, this.currentSlot().mcc)))
+                .maxLines(1)
             }
-            .width(48)
-            .height(48)
+            .constraintSize({ minWidth: 48, minHeight: 48 })
+            .padding({ left: 6, right: 6, top: 4, bottom: 4 })
             .borderRadius(16)
             .justifyContent(FlexAlign.Center)
-            .backgroundColor(this.brandBg(SignalConverters.carrierBrandTag(this.currentSlot().carrierName, this.currentSlot().mnc)))
+            .backgroundColor(this.brandBg(SignalConverters.carrierBrandTag(this.currentSlot().carrierName, this.currentSlot().mnc, this.currentSlot().mcc)))
 
             Column({ space: 4 }) {
               Row({ space: 6 }) {

@@ -78,6 +78,23 @@ export struct LocationView {
       }
       result.push({ constellation: c, used: used, total: total });
     }
+    const extraOrder: GnssConstellation[] = [GnssConstellation.SBAS, GnssConstellation.OTHER];
+    for (let k = 0; k < extraOrder.length; k++) {
+      const c: GnssConstellation = extraOrder[k];
+      let used: number = 0;
+      let total: number = 0;
+      for (let i = 0; i < this.location.satellites.length; i++) {
+        if (this.location.satellites[i].constellation === c) {
+          total++;
+          if (this.location.satellites[i].usedInFix) {
+            used++;
+          }
+        }
+      }
+      if (total > 0) {
+        result.push({ constellation: c, used: used, total: total });
+      }
+    }
     return result;
   }
 

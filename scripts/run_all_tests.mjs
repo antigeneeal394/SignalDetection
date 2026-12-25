@@ -354,6 +354,9 @@ try {
       assert.equal(SignalConverters.carrierBrandTag('中国联通', '01'), '联通');
       assert.equal(SignalConverters.carrierBrandTag('', '11'), '电信');
       assert.equal(SignalConverters.carrierBrandTag('中国广电', '15'), '广电');
+      assert.equal(SignalConverters.carrierBrandTag('', '01', '460'), '联通');
+      assert.equal(SignalConverters.carrierBrandTag('ForeignCarrier', '01', '440'), 'SIM');
+      assert.equal(SignalConverters.carrierBrandTag('ForeignCarrier', '00', '234'), 'SIM');
       assert.equal(SignalConverters.carrierBrandTag('Unknown', '99'), 'SIM');
     });
   });
@@ -468,6 +471,8 @@ try {
       assert.equal(SignalConverters.maskIfPrivate('GZCYB-5G', true, 3), 'GZC****G');
       assert.equal(SignalConverters.maskIfPrivate('My.Home.WiFi.5G', true, 3), 'My.****G');
       assert.equal(SignalConverters.maskIfPrivate('999.168.1.1', true, 3), '999****1');
+      assert.equal(SignalConverters.maskIfPrivate('Cafe, Bar & WiFi', true, 3), 'Caf****i');
+      assert.equal(SignalConverters.maskIfPrivate('223.5.5.5, 119.29.29.29', true), '223.5.*.*, 119.29.*.*');
     });
 
     test('maskCoordinate redacts decimals while preserving hemisphere integer part', () => {

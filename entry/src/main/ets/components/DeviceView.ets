@@ -30,7 +30,8 @@ export struct DeviceView {
     if (this.device.battery.status === '-') return this.palette().subtleTile;
     if (this.device.battery.levelPercent <= 20) return this.palette().poorBg;
     if (this.device.battery.status === '充电禁用') return this.palette().fairBg;
-    return this.palette().excellentBg;
+    if (this.device.battery.status === '充电中' || this.device.battery.status === '已充满') return this.palette().excellentBg;
+    return this.palette().primarySoft;
   }
 
   private batteryHealthColor(): string {
@@ -67,9 +68,10 @@ export struct DeviceView {
                 .fontSize(12)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.palette().primary)
+                .maxLines(1)
             }
-            .width(42)
-            .height(42)
+            .constraintSize({ minWidth: 42, minHeight: 42 })
+            .padding({ left: 6, right: 6, top: 4, bottom: 4 })
             .borderRadius(13)
             .justifyContent(FlexAlign.Center)
             .backgroundColor(this.palette().primarySoft)
