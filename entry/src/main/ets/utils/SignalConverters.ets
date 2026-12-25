@@ -210,7 +210,7 @@ export class SignalConverters {
     const normalized: number = ((bearingDeg % 360) + 360) % 360;
     const labels: string[] = ['北', '东北', '东', '东南', '南', '西南', '西', '西北'];
     const idx: number = Math.floor((normalized + 22.5) / 45) % 8;
-    return `${Math.round(normalized)}° ${labels[idx]}`;
+    return `${Math.round(normalized) % 360}° ${labels[idx]}`;
   }
 
   private static isIpv4Address(val: string): boolean {
@@ -257,7 +257,8 @@ export class SignalConverters {
       }
     }
     if (/^[0-9A-Fa-f:]{12,}$/.test(value) && value.indexOf(':') >= 0) {
-      return `${value.slice(0, 5)}:**:**:${value.slice(value.length - 2)}`;
+      const prefix: string = value.slice(0, 5).replace(/:+$/, '');
+      return `${prefix}:**:**:${value.slice(value.length - 2)}`;
     }
     if (SignalConverters.isIpv4Address(value)) {
       const dots: string[] = value.split('.');

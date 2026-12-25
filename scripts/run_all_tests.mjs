@@ -519,6 +519,8 @@ try {
       assert.equal(SignalConverters.maskIfPrivate('999.168.1.1', true, 3), '999****1');
       assert.equal(SignalConverters.maskIfPrivate('Cafe, Bar & WiFi', true, 3), 'Caf****i');
       assert.equal(SignalConverters.maskIfPrivate('223.5.5.5, 119.29.29.29', true), '223.5.*.*, 119.29.*.*');
+      assert.equal(SignalConverters.maskIfPrivate('2001:0db8:85a3:0000:0000:8a2e:0370:7334', true), '2001:**:**:34');
+      assert.equal(SignalConverters.maskIfPrivate('fe80::1a2b:3c4d:5e6f', true), 'fe80:**:**:6f');
     });
 
     test('maskCoordinate redacts decimals while preserving hemisphere integer part', () => {
@@ -537,6 +539,7 @@ try {
       assert.equal(SignalConverters.bearingToCompass(180), '180° 南');
       assert.equal(SignalConverters.bearingToCompass(270), '270° 西');
       assert.equal(SignalConverters.bearingToCompass(359), '359° 北');
+      assert.equal(SignalConverters.bearingToCompass(359.9), '0° 北');
       assert.equal(SignalConverters.bearingToCompass(-90), '270° 西');
       assert.equal(SignalConverters.bearingToCompass(450), '90° 东');
     });
