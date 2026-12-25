@@ -120,15 +120,22 @@ export class LocationGnssCollector {
   }
 
   private applyLocation(loc: geoLocationManager.Location): void {
+    if (!Number.isFinite(loc.longitude) || !Number.isFinite(loc.latitude)) {
+      return;
+    }
+    const accuracy: number | null = Number.isFinite(loc.accuracy) && loc.accuracy >= 0 ? loc.accuracy : null;
+    const altitude: number | null = Number.isFinite(loc.altitude) ? loc.altitude : null;
+    const bearing: number | null = Number.isFinite(loc.direction) ? loc.direction : null;
+    const speed: number | null = Number.isFinite(loc.speed) && loc.speed >= 0 ? loc.speed : null;
     this.currentState = {
       coordinateType: 'WGS-84',
       longitude: loc.longitude,
       latitude: loc.latitude,
       provider: 'GNSS / 融合定位',
-      accuracyMeters: loc.accuracy,
-      altitudeMeters: loc.altitude,
-      bearingDeg: loc.direction,
-      speedMps: loc.speed,
+      accuracyMeters: accuracy,
+      altitudeMeters: altitude,
+      bearingDeg: bearing,
+      speedMps: speed,
       gnssHardware: 'HarmonyOS GNSS',
       fixTimestampMs: loc.timeStamp > 0 ? loc.timeStamp : Date.now(),
       locationServiceEnabled: this.checkLocationEnabled(),

@@ -167,7 +167,7 @@ export class DeviceInfoCollector {
         technology: batteryInfo.technology && batteryInfo.technology.length > 0 ? batteryInfo.technology : 'Li-poly',
         health: DeviceInfoCollector.mapHealthState(Number(batteryInfo.healthStatus)),
         powerSource: DeviceInfoCollector.mapPluggedType(Number(batteryInfo.pluggedType)),
-        levelPercent: soc >= 0 ? soc : 0,
+        levelPercent: Number.isFinite(soc) ? Math.max(0, Math.min(100, soc)) : 0,
         voltageVolts: voltageV,
         temperatureCelsius: tempC,
         nowCurrentMa: `${currentMa} mA`

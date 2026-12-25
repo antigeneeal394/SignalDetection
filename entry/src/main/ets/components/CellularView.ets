@@ -149,7 +149,8 @@ export struct CellularView {
               .fontColor(this.palette().textSecondary)
             Button('立即授权')
               .width('100%')
-              .height(38)
+              .constraintSize({ minHeight: 38 })
+              .padding({ top: 8, bottom: 8 })
               .fontSize(13)
               .fontWeight(FontWeight.Medium)
               .fontColor(this.palette().onPrimary)
@@ -190,7 +191,7 @@ export struct CellularView {
             .onClick(() => {
               this.onSelectSlot(slot.slotIndex);
             })
-          }, (slot: SimSlotState) => `sim_${slot.slotIndex}`)
+          }, (slot: SimSlotState) => `sim_${slot.slotIndex}_${slot.hasSim}_${slot.isDefaultData}_${slot.carrierName}_${this.selectedSimSlot === slot.slotIndex}_${this.darkMode}`)
         }
         .width('100%')
         .padding(4)
@@ -540,7 +541,7 @@ export struct CellularView {
                 .width('100%')
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })
               }
-            }, (nc: NeighborCellInfo, idx: number) => `nc_${idx}_${nc.band}_${nc.pci}`)
+            }, (nc: NeighborCellInfo, idx: number) => `nc_${idx}_${nc.band}_${nc.arfcn}_${nc.pci}_${nc.rsrp}_${nc.rsrq}_${nc.rssi}_${this.darkMode}`)
           }
         }
         .width('100%')
@@ -553,7 +554,8 @@ export struct CellularView {
         Row({ space: 10 }) {
           Button('当前状态导出（离线文本）')
             .layoutWeight(1)
-            .height(46)
+            .constraintSize({ minHeight: 46 })
+            .padding({ left: 12, right: 12, top: 10, bottom: 10 })
             .fontSize(14)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.palette().onPrimary)
@@ -564,8 +566,8 @@ export struct CellularView {
             })
 
           Button('复制')
-            .width(76)
-            .height(46)
+            .constraintSize({ minWidth: 76, minHeight: 46 })
+            .padding({ left: 12, right: 12, top: 10, bottom: 10 })
             .fontSize(14)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.palette().primary)

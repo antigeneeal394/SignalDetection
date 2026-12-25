@@ -249,11 +249,12 @@ export class WifiCollector {
         }
       }
 
+      const validRssi: number | null = linked.rssi < 0 && linked.rssi > -127 ? linked.rssi : null;
       return {
         isConnected: true,
         ssid: linked.ssid && linked.ssid.length > 0 ? linked.ssid : '已连接 WiFi',
         bssid: linked.bssid && linked.bssid.length > 0 ? linked.bssid : '-',
-        rssi: linked.rssi,
+        rssi: validRssi,
         linkSpeedMbps: linked.linkSpeed > 0 ? linked.linkSpeed : null,
         frequencyMhz: freq,
         channel: ch,

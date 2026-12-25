@@ -452,7 +452,7 @@ struct Index {
       const realDevice: DeviceTabState = this.deviceCollector.collect(filesDir);
       const nextSlots: SimSlotState[] = await this.cellularCollector.collectSlots(this.simSlots);
       const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState, this.hasLocationPermission);
-      if (!this.settings.isFrozen) {
+      if (!this.settings.isFrozen && this.privacyAccepted) {
         this.simSlots = nextSlots;
         this.wifiState = nextWifi;
         this.deviceState = realDevice;
@@ -591,6 +591,19 @@ struct Index {
   private setThemeMode(mode: string): void {
     this.themeMode = mode;
     this.applyAppColorMode(mode);
+    if (mode === 'system') {
+      const ctx: common.UIAbilityContext | null = this.getAbilityContext();
+      if (ctx !== null && ctx.config !== undefined && ctx.config.colorMode !== undefined &&
+        ctx.config.colorMode !== ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) {
+        const nextSysDark: boolean = ctx.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+        this.systemDarkMode = nextSysDark;
+        try {
+          AppStorage.setOrCreate<boolean>('systemDarkMode', nextSysDark);
+        } catch (_err) {
+          // Ignore outside UI runtime
+        }
+      }
+    }
     const nextDark: boolean = this.resolveDarkMode(mode);
     this.updateSettings(
       this.settings.refreshIntervalSec,
@@ -738,7 +751,7 @@ struct Index {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.palette().textPrimary)
 
-          Row({ space: 8 }) {
+          Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.refreshOptions, (sec: number) => {
               Row() {
                 Text(`${sec}秒`)
@@ -751,14 +764,16 @@ struct Index {
               .justifyContent(FlexAlign.Center)
               .alignItems(VerticalAlign.Center)
               .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+              .margin({ right: 8, bottom: 8 })
               .borderRadius(50)
               .backgroundColor(this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().subtleTile)
               .border({ width: 0.8, color: this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().border })
               .onClick(() => {
                 this.updateRefreshInterval(sec);
               })
-            }, (sec: number) => `sec_${sec}`)
+            }, (sec: number) => `sec_${sec}_${this.settings.refreshIntervalSec === sec}_${this.settings.darkMode}`)
           }
+          .width('100%')
         }
         .alignItems(HorizontalAlign.Start)
         .width('100%')
@@ -770,7 +785,7 @@ struct Index {
             .fontWeight(FontWeight.Medium)
             .fontColor(this.palette().textPrimary)
 
-          Row({ space: 8 }) {
+          Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.themeModes, (mode: string) => {
               Row() {
                 Text(this.themeModeLabel(mode))
@@ -783,14 +798,16 @@ struct Index {
               .justifyContent(FlexAlign.Center)
               .alignItems(VerticalAlign.Center)
               .padding({ left: 14, right: 14, top: 4, bottom: 4 })
+              .margin({ right: 8, bottom: 8 })
               .borderRadius(50)
               .backgroundColor(this.themeMode === mode ? this.palette().primary : this.palette().subtleTile)
               .border({ width: 0.8, color: this.themeMode === mode ? this.palette().primary : this.palette().border })
               .onClick(() => {
                 this.setThemeMode(mode);
               })
-            }, (mode: string) => `theme_${mode}`)
+            }, (mode: string) => `theme_${mode}_${this.themeMode === mode}_${this.settings.darkMode}`)
           }
+          .width('100%')
         }
         .alignItems(HorizontalAlign.Start)
         .width('100%')
@@ -827,7 +844,8 @@ struct Index {
         Row({ space: 10 }) {
           Button('保存为 TXT 文件')
             .layoutWeight(1)
-            .height(42)
+            .constraintSize({ minHeight: 42 })
+            .padding({ left: 12, right: 12, top: 8, bottom: 8 })
             .fontSize(13)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.palette().onPrimary)
@@ -840,7 +858,8 @@ struct Index {
 
           Button('复制完整文本')
             .layoutWeight(1)
-            .height(42)
+            .constraintSize({ minHeight: 42 })
+            .padding({ left: 12, right: 12, top: 8, bottom: 8 })
             .fontSize(13)
             .fontColor(this.palette().textPrimary)
             .backgroundColor(this.palette().subtleTile)
@@ -932,7 +951,7 @@ struct Index {
                   .fontFamily('monospace')
                   .fontColor(this.palette().textPrimary)
                   .width('100%')
-              }, (entry: NmeaEntry, idx: number) => `nmea_${idx}_${entry.timestampMs}`)
+              }, (entry: NmeaEntry, idx: number) => `nmea_${entry.timestampMs}_${idx}_${entry.sentence.length}_${entry.sentence.slice(0, 10)}_${entry.sentence.slice(-6)}_${this.settings.darkMode}`)
             }
             .alignItems(HorizontalAlign.Start)
             .width('100%')
@@ -952,7 +971,8 @@ struct Index {
         Row({ space: 10 }) {
           Button('复制全部报文')
             .layoutWeight(1)
-            .height(40)
+            .constraintSize({ minHeight: 40 })
+            .padding({ left: 12, right: 12, top: 8, bottom: 8 })
             .fontSize(13)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.palette().onPrimary)
@@ -964,7 +984,8 @@ struct Index {
 
           Button('清空缓存')
             .layoutWeight(1)
-            .height(40)
+            .constraintSize({ minHeight: 40 })
+            .padding({ left: 12, right: 12, top: 8, bottom: 8 })
             .fontSize(13)
             .fontColor(this.palette().textSecondary)
             .backgroundColor(this.palette().subtleTile)
@@ -1060,7 +1081,8 @@ struct Index {
 
         Button('关闭')
           .width('100%')
-          .height(40)
+          .constraintSize({ minHeight: 40 })
+          .padding({ left: 12, right: 12, top: 8, bottom: 8 })
           .fontSize(13.5)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.palette().onPrimary)
@@ -1158,7 +1180,8 @@ struct Index {
           Row({ space: 10 }) {
             Button('暂不同意并退出')
               .layoutWeight(1)
-              .height(40)
+              .constraintSize({ minHeight: 40 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .fontSize(13)
               .fontColor(this.palette().textSecondary)
               .backgroundColor(this.palette().subtleTile)
@@ -1170,7 +1193,8 @@ struct Index {
 
             Button('同意并进入')
               .layoutWeight(1)
-              .height(40)
+              .constraintSize({ minHeight: 40 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .fontSize(13)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.palette().onPrimary)
@@ -1185,7 +1209,8 @@ struct Index {
           Row({ space: 10 }) {
             Button('撤回同意并退出')
               .layoutWeight(1)
-              .height(40)
+              .constraintSize({ minHeight: 40 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .fontSize(13)
               .fontColor(this.palette().poor)
               .backgroundColor(this.palette().poorBg)
@@ -1197,7 +1222,8 @@ struct Index {
 
             Button('关闭')
               .layoutWeight(1)
-              .height(40)
+              .constraintSize({ minHeight: 40 })
+              .padding({ left: 10, right: 10, top: 8, bottom: 8 })
               .fontSize(13.5)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.palette().onPrimary)

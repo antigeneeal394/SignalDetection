@@ -1,6 +1,6 @@
 import { WifiAccessPoint, WifiBandFilter } from '../model/SignalModels';
 import { SignalConverters } from '../utils/SignalConverters';
-import { CHANNEL_CURVE_COLORS, FreshPalette, FreshTheme } from '../theme/FreshTheme';
+import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 
 interface LabelCluster {
   channel: number;
@@ -193,10 +193,12 @@ export struct WifiChannelCanvas {
     const clusterMap: Map<string, LabelCluster> = new Map<string, LabelCluster>();
     const clusterCountMap: Map<string, number> = new Map<string, number>();
 
+    const curveColors: string[] = FreshTheme.channelColors(this.darkMode);
+
     for (let i = 0; i < filtered.length; i++) {
       const ap: WifiAccessPoint = filtered[i];
       const keyForColor: string = ap.ssid.length > 0 ? ap.ssid : ap.bssid;
-      const color: string = CHANNEL_CURVE_COLORS[this.hashKey(keyForColor) % CHANNEL_CURVE_COLORS.length];
+      const color: string = curveColors[this.hashKey(keyForColor) % curveColors.length];
 
       const cx: number = xForChannel(ap.channel);
       const peakY: number = yForDbm(ap.rssi);

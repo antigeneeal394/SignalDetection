@@ -111,7 +111,7 @@ export struct WifiView {
         break;
       }
     }
-    if (has6G) {
+    if (has6G || this.bandFilter === WifiBandFilter.BAND_6G) {
       return [WifiBandFilter.BAND_24G, WifiBandFilter.BAND_5G, WifiBandFilter.BAND_6G, WifiBandFilter.ALL];
     }
     return [WifiBandFilter.BAND_24G, WifiBandFilter.BAND_5G, WifiBandFilter.ALL];
@@ -360,7 +360,7 @@ export struct WifiView {
                     this.onSelectBand(b);
                   }
                 })
-              }, (b: WifiBandFilter) => `band_${b}`)
+              }, (b: WifiBandFilter) => `band_${b}_${this.bandFilter === b}_${this.darkMode}`)
             }
           }
           .width('100%')
@@ -449,6 +449,10 @@ export struct WifiView {
           } else if (this.listMode === WifiListMode.MAC) {
             ForEach(this.wifi.scanResults, (ap: WifiAccessPoint, idx: number) => {
               Column() {
+                if (idx > 0) {
+                  Divider().strokeWidth(0.6).color(this.palette().divider)
+                }
+
                 Row({ space: 10 }) {
                   WifiStandardBadge({ std: ap.wifiStandard, darkMode: this.darkMode })
                   Column({ space: 2 }) {
@@ -492,12 +496,8 @@ export struct WifiView {
                 .width('100%')
                 .padding({ top: 9, bottom: 9 })
                 .alignItems(VerticalAlign.Center)
-
-                if (idx < this.wifi.scanResults.length - 1) {
-                  Divider().strokeWidth(0.6).color(this.palette().divider)
-                }
               }
-            }, (ap: WifiAccessPoint, idx: number) => `mac_${idx}_${ap.bssid}_${ap.frequencyMhz}`)
+            }, (ap: WifiAccessPoint, idx: number) => `mac_${idx}_${ap.bssid}_${ap.ssid}_${ap.frequencyMhz}_${ap.channel}_${ap.bandwidthMhz}_${ap.rssi}_${this.privacyMask}_${this.darkMode}`)
           } else {
             ForEach(this.groupedAps(), (grp: WifiApGroup, gIdx: number) => {
               Column({ space: 6 }) {
@@ -576,7 +576,7 @@ export struct WifiView {
                           .maxLines(1)
                       }
                       .width('100%')
-                    }, (node: WifiAccessPoint, nIdx: number) => `node_${nIdx}_${node.bssid}`)
+                    }, (node: WifiAccessPoint, nIdx: number) => `node_${nIdx}_${node.bssid}_${node.frequencyMhz}_${node.channel}_${node.bandwidthMhz}_${node.rssi}_${this.privacyMask}_${this.darkMode}`)
                   }
                   .width('100%')
                   .padding({ left: 10, right: 10, top: 7, bottom: 7 })
@@ -586,7 +586,7 @@ export struct WifiView {
               }
               .width('100%')
               .padding({ top: 8, bottom: 4 })
-            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}`)
+            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}_${grp.displayName}_${grp.primaryAp.bssid}_${grp.primaryAp.rssi}_${grp.nodes.length}_${this.privacyMask}_${this.darkMode}`)
           }
         }
         .width('100%')

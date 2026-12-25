@@ -449,7 +449,7 @@ function runCanvasDraw(relPath, stateProps, width, height) {
     .filter((ln) => !ln.trim().startsWith('@Prop') && !ln.trim().startsWith('private settings:') && !ln.trim().startsWith('private ctx:') && !ln.trim().startsWith('private isReady:'))
     .map((ln) => ln.replace(/^\s*private\s+/, '  '));
   const classCode = `
-import { FreshTheme, CHANNEL_CURVE_COLORS } from './entry/src/main/ets/theme/FreshTheme.ts';
+import { FreshTheme } from './entry/src/main/ets/theme/FreshTheme.ts';
 import { SignalConverters } from './entry/src/main/ets/utils/SignalConverters.ts';
 import { WifiBandFilter } from './entry/src/main/ets/model/SignalModels.ts';
 import type { WifiAccessPoint, SatelliteInfo } from './entry/src/main/ets/model/SignalModels.ts';
@@ -665,6 +665,15 @@ try {
         state = await collector.collect(state, true);
       }
       assert.equal(state.history.length, 32);
+
+      // Invalid RSSI sentinel (-127) must sanitize to null and NOT append to history
+      const prevHistLen = state.history.length;
+      state.history = [{ timestampMs: 1, value: -55 }];
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, rssi: -127 };
+      state = await collector.collect(state, false);
+      assert.equal(state.connected.rssi, null, 'RSSI -127 sentinel must sanitize to null');
+      assert.equal(state.history.length, 1, 'Invalid RSSI must not pollute trend history');
+      assert.ok(prevHistLen === 32);
     });
 
     await test('LocationGnssCollector: idempotent start/stop, satellite bitmasks & NMEA cap/clear', async () => {
@@ -679,6 +688,18 @@ try {
       assert.equal(mocks.loc.listeners.satelliteStatusChange.length, 1);
       assert.equal(mocks.loc.listeners.nmeaMessage.length, 1);
       assert.equal(latest.latitude, 39.908);
+
+      // NaN coordinates must be rejected; negative accuracy/speed & NaN altitude/direction must sanitize to null
+      mocks.loc.listeners.locationChange[0]({ longitude: Number.NaN, latitude: 39.9, accuracy: 3, altitude: 10, direction: 0, speed: 0, timeStamp: 1700000000001 });
+      assert.equal(latest.longitude, 116.397, 'NaN longitude must be ignored');
+      mocks.loc.listeners.locationChange[0]({ longitude: 116.4, latitude: 39.91, accuracy: -5, altitude: Number.NaN, direction: Number.POSITIVE_INFINITY, speed: -2, timeStamp: 1700000000002 });
+      assert.equal(latest.longitude, 116.4);
+      assert.equal(latest.accuracyMeters, null);
+      assert.equal(latest.altitudeMeters, null);
+      assert.equal(latest.bearingDeg, null);
+      assert.equal(latest.speedMps, null);
+      // Restore original fix for remaining assertions
+      mocks.loc.listeners.locationChange[0](mocks.loc.lastLoc);
 
       // Satellite bitmasks: 0b0111 = ephemeris(1) + almanac(2) + usedInFix(4), 0b0010 = almanac only
       mocks.loc.listeners.satelliteStatusChange[0]({
@@ -736,6 +757,15 @@ try {
       assert.equal(dev.battery.status, '放电中');
       assert.equal(dev.battery.health, '良好');
       assert.equal(dev.system.sdkApiVersion, 26);
+
+      // SOC clamping (>100 -> 100, <0 -> 0, NaN -> 0)
+      mocks.dev.battery.batterySOC = 120;
+      assert.equal(collector.collect('/data/files').battery.levelPercent, 100);
+      mocks.dev.battery.batterySOC = -5;
+      assert.equal(collector.collect('/data/files').battery.levelPercent, 0);
+      mocks.dev.battery.batterySOC = Number.NaN;
+      assert.equal(collector.collect('/data/files').battery.levelPercent, 0);
+      mocks.dev.battery.batterySOC = 78;
 
       // mV normalization & empty filesDir
       mocks.dev.battery.voltage = 4200;
@@ -904,6 +934,295 @@ try {
       const satOpsLight = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: false }, 250, 250);
       const satOpsDark = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: true }, 250, 250);
       assert.ok(satOpsLight.includes('fillText') && satOpsDark.includes('fillText'));
+    });
+  });
+
+  // =========================================================================
+  // Suite 10: Index.ets State Machine Logic & Exhaustive Regression Guards
+  // =========================================================================
+  await suite('Suite 10: Index.ets Runtime Logic, ForEach Reactivity, Accessibility & Doc Sync', async () => {
+    const indexSrc = fs.readFileSync(path.join(REPO_ROOT, 'entry/src/main/ets/pages/Index.ets'), 'utf8');
+
+    const loadIndexHarness = async () => {
+      const startMarker = 'struct Index {';
+      const builderMarker = '\n  @Builder\n  SettingsSheetBuilder()';
+      const startIdx = indexSrc.indexOf(startMarker);
+      const endIdx = indexSrc.indexOf(builderMarker, startIdx);
+      assert.ok(startIdx >= 0 && endIdx > startIdx, 'Could not slice Index methods');
+      const body = indexSrc
+        .slice(startIdx + startMarker.length, endIdx)
+        .replace(/^\s*@State\s+/gm, '  ')
+        .replace(/^\s*@StorageProp\([^)]*\)\s*@Watch\([^)]*\)\s*/gm, '  ')
+        .replace(/^\s*private\s+/gm, '  ')
+        .replace(/\s+as\s+common\.UIAbilityContext/g, '');
+
+      const harnessCode = `
+import { FreshTheme } from './entry/src/main/ets/theme/FreshTheme.ts';
+import { createEmptySimSlot, createEmptyWifiState, createEmptyLocationState, createEmptyDeviceState, createDefaultSettings } from './entry/src/main/ets/model/SignalModels.ts';
+import { OfflineExporter } from './entry/src/main/ets/utils/OfflineExporter.ts';
+import { ConfigurationConstant } from './kits/ability.ts';
+const AppTab = { CELLULAR: 0, WIFI: 1, LOCATION: 2, DEVICE: 3 };
+const CellularMetricType = { RSRP: 'RSRP' };
+const WifiBandFilter = { ALL: 'ALL' };
+const WifiListMode = { AP: 'AP' };
+const PersistentStorage = { persistProp(_k: string, _v: any) {} };
+const bundleManager = { BundleFlag: { GET_BUNDLE_INFO_WITH_APPLICATION: 1 }, getBundleInfoForSelfSync() { return { appInfo: { accessTokenId: 1 } }; } };
+const abilityAccessCtrl = {
+  GrantStatus: { PERMISSION_GRANTED: 0, PERMISSION_DENIED: -1 },
+  createAtManager() { return globalThis.__INDEX_TEST__.atManager; }
+};
+class CellularCollector { async collectSlots(prev: any) { return globalThis.__INDEX_TEST__.collectSlots(prev); } }
+class WifiCollector { async collect(prev: any, perm: boolean) { return globalThis.__INDEX_TEST__.collectWifi(prev, perm); } }
+class DeviceInfoCollector { collect(dir: string) { return globalThis.__INDEX_TEST__.collectDevice(dir); } }
+class LocationGnssCollector {
+  cb: any;
+  constructor(cb: any) { this.cb = cb; globalThis.__INDEX_TEST__.locCollectorCreated++; }
+  start() { globalThis.__INDEX_TEST__.locStartCalls++; }
+  stop() { globalThis.__INDEX_TEST__.locStopCalls++; }
+  clearNmea() { globalThis.__INDEX_TEST__.locClearCalls++; }
+}
+export class IndexHarness {
+  getUIContext() {
+    return {
+      getHostContext: () => globalThis.__INDEX_TEST__.ctx,
+      getPromptAction: () => ({ showToast: (o: any) => globalThis.__INDEX_TEST__.toasts.push(o.message) })
+    };
+  }
+${body}
+}
+`;
+      const outPath = path.join(stagedDir, 'index_harness.ts');
+      fs.writeFileSync(outPath, harnessCode, 'utf8');
+      const mod = await import(pathToFileURL(outPath).href);
+      return mod.IndexHarness;
+    };
+
+    const IndexHarness = await loadIndexHarness();
+
+    await test('Index.ets privacy flow, sampleAllOnce gating, mid-flight withdrawal & permission branches', async () => {
+      mocks.reset();
+      const t = globalThis.__INDEX_TEST__ = {
+        toasts: [],
+        colorModes: [],
+        terminated: 0,
+        locCollectorCreated: 0,
+        locStartCalls: 0,
+        locStopCalls: 0,
+        locClearCalls: 0,
+        ctx: {
+          filesDir: '/data/files',
+          config: { colorMode: 1 }, // LIGHT
+          getApplicationContext: () => ({ setColorMode: (m) => t.colorModes.push(m) }),
+          terminateSelf: async () => { t.terminated++; }
+        },
+        atManager: {
+          checkAccessTokenSync: () => -1,
+          requestPermissionsFromUser: async () => ({ authResults: [-1, -1], dialogShownResults: [true, true] }),
+          requestPermissionOnSetting: async () => [0, 0]
+        },
+        collectSlots: async (prev) => prev.map((s) => ({ ...s, carrierName: 'Synced' })),
+        collectWifi: async (prev) => ({ ...prev, wifiEnabled: true }),
+        collectDevice: () => createEmptyDeviceState()
+      };
+
+      const app = new IndexHarness();
+      app.loadPersistedPreferences();
+      assert.equal(app.privacyAccepted, false);
+      assert.equal(app.showPrivacyDialog, true);
+
+      // Must NOT sample before consent
+      await app.sampleAllOnce();
+      assert.equal(app.simSlots[0].carrierName, '未插卡');
+
+      // Accept privacy -> creates collector, starts polling, samples
+      app.acceptPrivacyPolicy();
+      await new Promise((r) => setTimeout(r, 10));
+      assert.equal(app.privacyAccepted, true);
+      assert.equal(app.showPrivacyDialog, false);
+      assert.equal(t.locCollectorCreated, 1);
+      assert.equal(app.simSlots[0].carrierName, 'Synced');
+
+      // Frozen mode blocks state mutation
+      app.toggleFreeze();
+      t.collectSlots = async (prev) => prev.map((s) => ({ ...s, carrierName: 'WhileFrozen' }));
+      await app.sampleAllOnce();
+      assert.equal(app.simSlots[0].carrierName, 'Synced', 'Frozen state must not overwrite UI snapshot');
+      app.toggleFreeze();
+
+      // Re-entrancy guard blocks overlapping sampleAllOnce
+      app.isSampling = true;
+      await app.sampleAllOnce();
+      assert.equal(app.simSlots[0].carrierName, 'Synced');
+      app.isSampling = false;
+
+      // Mid-flight withdrawal discards async snapshot instead of writing post-withdrawal data
+      let releaseSlots;
+      t.collectSlots = () => new Promise((res) => { releaseSlots = res; });
+      const pendingSample = app.sampleAllOnce();
+      app.showSettingsSheet = true;
+      app.showNmeaSheet = true;
+      app.showMetricGuide = true;
+      app.withdrawPrivacyConsentAndExit();
+      releaseSlots([createEmptySimSlot(0), createEmptySimSlot(1)].map((s) => ({ ...s, carrierName: 'LeakedAfterWithdraw' })));
+      await pendingSample;
+      assert.equal(app.privacyAccepted, false);
+      assert.equal(app.showSettingsSheet, false);
+      assert.equal(app.showNmeaSheet, false);
+      assert.equal(app.showMetricGuide, false);
+      assert.equal(app.showPrivacyDialog, true);
+      assert.equal(t.locStopCalls, 1);
+      assert.equal(t.terminated, 1);
+      assert.equal(storageMap.get('pref_privacyAccepted'), false);
+      assert.equal(app.simSlots[0].carrierName, 'Synced', 'Post-withdrawal async result must be discarded');
+
+      // Permission request ignored when privacy not accepted
+      await app.requestLocationPermission();
+      assert.equal(app.hasLocationPermission, false);
+
+      // Re-accept & test permission deny (dialogShown=true) -> stays false
+      t.collectSlots = async (prev) => prev;
+      app.acceptPrivacyPolicy();
+      await app.requestLocationPermission();
+      assert.equal(app.hasLocationPermission, false);
+
+      // dialogShown=false -> falls back to requestPermissionOnSetting -> granted
+      t.atManager.requestPermissionsFromUser = async () => ({ authResults: [-1, -1], dialogShownResults: [false, false] });
+      await app.requestLocationPermission();
+      assert.equal(app.hasLocationPermission, true);
+      assert.ok(t.locStartCalls >= 1);
+
+      // Cleanup polling timer
+      app.stopPollingTimer();
+    });
+
+    await test('Index.ets theme switching (system revert), toggles, refresh interval, coordinates & NMEA actions', async () => {
+      mocks.reset();
+      const t = globalThis.__INDEX_TEST__ = {
+        toasts: [],
+        colorModes: [],
+        terminated: 0,
+        locCollectorCreated: 0,
+        locStartCalls: 0,
+        locStopCalls: 0,
+        locClearCalls: 0,
+        ctx: {
+          filesDir: '/data/files',
+          config: { colorMode: 1 }, // LIGHT
+          getApplicationContext: () => ({ setColorMode: (m) => t.colorModes.push(m) }),
+          terminateSelf: async () => { t.terminated++; }
+        },
+        atManager: { checkAccessTokenSync: () => -1 },
+        collectSlots: async (prev) => prev,
+        collectWifi: async (prev) => prev,
+        collectDevice: () => createEmptyDeviceState()
+      };
+
+      const app = new IndexHarness();
+      app.loadPersistedPreferences();
+      app.privacyAccepted = true;
+      app.locationCollector = { start() {}, stop() {}, clearNmea() { t.locClearCalls++; } };
+
+      // Force dark -> then revert to system while system config is LIGHT (must NOT stick on stale dark!)
+      app.setThemeMode('dark');
+      assert.equal(app.themeMode, 'dark');
+      assert.equal(app.settings.darkMode, true);
+      app.systemDarkMode = true; // simulate stale cached flag from setColorMode(DARK) callback
+      t.ctx.config.colorMode = 1; // actual system colorMode is LIGHT
+      app.setThemeMode('system');
+      assert.equal(app.themeMode, 'system');
+      assert.equal(app.systemDarkMode, false, 'Reverting to system must refresh systemDarkMode from ctx.config.colorMode');
+      assert.equal(app.settings.darkMode, false);
+
+      // toggleDarkMode, togglePrivacyMask, updateRefreshInterval
+      app.toggleDarkMode();
+      assert.equal(app.themeMode, 'dark');
+      assert.equal(app.settings.darkMode, true);
+      app.togglePrivacyMask();
+      assert.equal(app.settings.privacyMaskEnabled, true);
+      app.updateRefreshInterval(5);
+      assert.equal(app.settings.refreshIntervalSec, 5);
+      app.stopPollingTimer();
+
+      // Coordinates copy (null vs valid)
+      await app.handleCopyCoordinates();
+      assert.equal(mocks.exp.pasteData, null);
+      app.locationState = { ...createEmptyLocationState(), longitude: 116.3971234, latitude: 39.9085678 };
+      await app.handleCopyCoordinates();
+      assert.equal(mocks.exp.pasteData.text, '116.397123, 39.908568');
+
+      // NMEA copy & clear
+      mocks.exp.pasteData = null;
+      await app.handleCopyNmea();
+      assert.equal(mocks.exp.pasteData, null);
+      app.locationState = {
+        ...app.locationState,
+        nmeaLogs: [
+          { timestampMs: 1000, sentence: '$GNGGA,1' },
+          { timestampMs: 1000, sentence: '$GNRMC,2' }
+        ]
+      };
+      await app.handleCopyNmea();
+      assert.equal(mocks.exp.pasteData.text, '$GNGGA,1\n$GNRMC,2');
+      app.handleClearNmea();
+      assert.equal(app.locationState.nmeaLogs.length, 0);
+      assert.equal(t.locClearCalls, 1);
+    });
+
+    await test('Exhaustive static guards: ForEach keys, FlexWrap pills, minHeight buttons, skyplot dark ink & doc sync', async () => {
+      const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      const cellSrc = read('entry/src/main/ets/components/CellularView.ets');
+      const wifiSrc = read('entry/src/main/ets/components/WifiView.ets');
+      const locSrc = read('entry/src/main/ets/components/LocationView.ets');
+      const skySrc = read('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets');
+      const chSrc = read('entry/src/main/ets/components/WifiChannelCanvas.ets');
+      const guideSrc = read('docs/RELEASE_AND_APPGALLERY_GUIDE.md');
+      const appJson = fs.readFileSync(path.join(REPO_ROOT, 'AppScope/app.json5'), 'utf8');
+
+      // Dynamic & darkMode-aware ForEach keys
+      assert.ok(cellSrc.includes('this.selectedSimSlot === slot.slotIndex}_${this.darkMode'));
+      assert.ok(cellSrc.includes('nc.rsrp}_${nc.rsrq}_${nc.rssi}_${this.darkMode'));
+      assert.ok(wifiSrc.includes('band_${b}_${this.bandFilter === b}_${this.darkMode}'));
+      assert.ok(wifiSrc.includes('ap.rssi}_${this.privacyMask}_${this.darkMode}'));
+      assert.ok(wifiSrc.includes('node.rssi}_${this.privacyMask}_${this.darkMode}'));
+      assert.ok(wifiSrc.includes('grp.nodes.length}_${this.privacyMask}_${this.darkMode}'));
+      assert.ok(locSrc.includes('item.used}_${item.total}_${this.darkMode'));
+      assert.ok(locSrc.includes('sat.elevationDeg.toFixed(0)}_${this.darkMode'));
+      assert.ok(indexSrc.includes('sec_${sec}_${this.settings.refreshIntervalSec === sec}_${this.settings.darkMode}'));
+      assert.ok(indexSrc.includes('theme_${mode}_${this.themeMode === mode}_${this.settings.darkMode}'));
+      assert.ok(indexSrc.includes('entry.sentence.slice(-6)}_${this.settings.darkMode}'));
+
+      // SettingsSheetBuilder wraps both pill rows
+      const settingsSrc = indexSrc.slice(indexSrc.indexOf('SettingsSheetBuilder()'), indexSrc.indexOf('NmeaSheetBuilder()'));
+      assert.equal((settingsSrc.match(/Flex\(\{ wrap: FlexWrap\.Wrap \}\)/g) || []).length, 2);
+
+      // Zero fixed .height(38|40|42|44|46) directly on Button(...) calls
+      for (const rel of [
+        'entry/src/main/ets/pages/Index.ets',
+        'entry/src/main/ets/components/CellularView.ets',
+        'entry/src/main/ets/components/WifiView.ets',
+        'entry/src/main/ets/components/LocationView.ets',
+        'entry/src/main/ets/components/DeviceView.ets'
+      ]) {
+        const src = read(rel);
+        for (const m of src.matchAll(/Button\([^)]*\)([\s\S]{0,180}?)\.onClick\(/g)) {
+          assert.ok(!/\.height\((38|40|42|44|46)\)/.test(m[1]), `Button with fixed height found in ${rel}: ${m[0].slice(0, 80)}`);
+        }
+      }
+
+      // Dark-mode skyplot contrast & responsive aspectRatio(1)
+      assert.ok(skySrc.includes("this.darkMode ? '#0B1517' : '#FFFFFF'"));
+      assert.ok(skySrc.includes('.aspectRatio(1)'));
+
+      // WifiChannelCanvas uses FreshTheme.channelColors rather than static CHANNEL_CURVE_COLORS
+      assert.ok(!chSrc.includes('CHANNEL_CURVE_COLORS'));
+      assert.ok(chSrc.includes('FreshTheme.channelColors(this.darkMode)'));
+
+      // Release guide sync matches AppScope/app.json5 versionCode
+      const vcMatch = appJson.match(/"versionCode"\s*:\s*(\d+)/);
+      assert.ok(vcMatch, 'versionCode must exist in AppScope/app.json5');
+      assert.ok(guideSrc.includes(`"versionCode": ${vcMatch[1]}`), `RELEASE_AND_APPGALLERY_GUIDE.md must match versionCode ${vcMatch[1]}`);
+      assert.ok(!guideSrc.includes('Mate 90 Pro'), 'RELEASE_AND_APPGALLERY_GUIDE.md must not hardcode Mate 90 Pro');
+      assert.ok(guideSrc.includes('已发布') && guideSrc.includes('撤回同意并退出'));
     });
   });
 } finally {

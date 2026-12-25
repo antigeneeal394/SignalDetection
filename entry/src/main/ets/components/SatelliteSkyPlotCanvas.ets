@@ -117,13 +117,14 @@ export struct SatelliteSkyPlotCanvas {
         this.ctx.arc(px, py, 7.5, 0, Math.PI * 2);
         this.ctx.fill();
 
+        const dotInk: string = this.darkMode ? '#0B1517' : '#FFFFFF';
         this.ctx.beginPath();
-        this.ctx.strokeStyle = '#FFFFFF';
+        this.ctx.strokeStyle = dotInk;
         this.ctx.lineWidth = 1.2;
         this.ctx.arc(px, py, 7.5, 0, Math.PI * 2);
         this.ctx.stroke();
 
-        this.ctx.fillStyle = '#FFFFFF';
+        this.ctx.fillStyle = dotInk;
       } else {
         this.ctx.beginPath();
         this.ctx.fillStyle = palette.card;
@@ -146,8 +147,9 @@ export struct SatelliteSkyPlotCanvas {
   build() {
     Row() {
       Canvas(this.ctx)
-        .width(250)
-        .height(250)
+        .width('100%')
+        .constraintSize({ maxWidth: 260 })
+        .aspectRatio(1)
         .onReady(() => {
           this.isReady = true;
           this.draw();

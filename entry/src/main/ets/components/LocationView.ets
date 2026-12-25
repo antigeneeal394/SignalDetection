@@ -250,7 +250,8 @@ export struct LocationView {
         // NMEA Viewer Button
         Button(`NMEA 原始报文 (${this.location.nmeaLogs.length} 条)`)
           .width('100%')
-          .height(44)
+          .constraintSize({ minHeight: 44 })
+          .padding({ top: 10, bottom: 10 })
           .fontSize(13.5)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.palette().primary)
@@ -299,7 +300,7 @@ export struct LocationView {
               .borderRadius(50)
               .backgroundColor(this.palette().subtleTile)
               .border({ width: 0.7, color: this.palette().divider })
-            }, (item: ConstellationSummary) => `const_${item.constellation}`)
+            }, (item: ConstellationSummary) => `const_${item.constellation}_${item.used}_${item.total}_${this.darkMode}`)
           }
           .width('100%')
 
@@ -435,7 +436,7 @@ export struct LocationView {
                 .padding({ left: 8, right: 8, top: 8, bottom: 8 })
                 .alignItems(VerticalAlign.Center)
               }
-            }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}`)
+            }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}_${sat.cn0DbHz.toFixed(1)}_${sat.usedInFix}_${sat.hasEphemeris}_${sat.hasAlmanac}_${sat.azimuthDeg.toFixed(0)}_${sat.elevationDeg.toFixed(0)}_${this.darkMode}`)
           }
         }
         .width('100%')

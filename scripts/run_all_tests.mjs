@@ -297,7 +297,7 @@ try {
   } = models;
   const { SignalConverters } = convertersMod;
   const { ReportFormatter } = reportMod;
-  const { FreshTheme, LIGHT_PALETTE, DARK_PALETTE, CHANNEL_CURVE_COLORS } = themeMod;
+  const { FreshTheme, LIGHT_PALETTE, DARK_PALETTE, CHANNEL_CURVE_COLORS, CHANNEL_CURVE_COLORS_DARK } = themeMod;
 
   // =========================================================================
   // Suite 1: Cellular Signal Grading & Carrier Recognition
@@ -719,6 +719,13 @@ try {
 
       assert.equal(FreshTheme.hexToRgba('#0D9488', 0.25), 'rgba(13, 148, 136, 0.25)');
       assert.equal(FreshTheme.hexToRgba('invalid', 0.5), 'rgba(13, 148, 136, 0.5)');
+      assert.equal(FreshTheme.hexToRgba('#GGGGGG', 0.5), 'rgba(13, 148, 136, 0.5)');
+      assert.ok(CHANNEL_CURVE_COLORS_DARK.length >= 8);
+      assert.equal(FreshTheme.channelColors(false), CHANNEL_CURVE_COLORS);
+      assert.equal(FreshTheme.channelColors(true), CHANNEL_CURVE_COLORS_DARK);
+      for (const c of CHANNEL_CURVE_COLORS_DARK) {
+        assert.match(String(c), /^#[0-9A-Fa-f]{6}$/);
+      }
     });
   });
 

@@ -86,9 +86,24 @@ export const CHANNEL_CURVE_COLORS: string[] = [
   '#EC4899'
 ];
 
+export const CHANNEL_CURVE_COLORS_DARK: string[] = [
+  '#2DD4BF',
+  '#38BDF8',
+  '#34D399',
+  '#FBBF24',
+  '#A78BFA',
+  '#FB7185',
+  '#22D3EE',
+  '#F472B6'
+];
+
 export class FreshTheme {
   static palette(darkMode: boolean): FreshPalette {
     return darkMode ? DARK_PALETTE : LIGHT_PALETTE;
+  }
+
+  static channelColors(darkMode: boolean): string[] {
+    return darkMode ? CHANNEL_CURVE_COLORS_DARK : CHANNEL_CURVE_COLORS;
   }
 
   static qualityFg(palette: FreshPalette, quality: SignalQuality): string {
@@ -140,7 +155,7 @@ export class FreshTheme {
 
   static hexToRgba(hex: string, alpha: number): string {
     const clean: string = hex.replace('#', '');
-    if (clean.length !== 6) {
+    if (!/^[0-9A-Fa-f]{6}$/.test(clean)) {
       return `rgba(13, 148, 136, ${alpha})`;
     }
     const r: number = parseInt(clean.slice(0, 2), 16);

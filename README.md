@@ -1,6 +1,6 @@
 # 清讯信号 (SignalClear) — 鸿蒙原生离线手机信号检测软件
 
-一款**纯离线、零联网权限**的 HarmonyOS NEXT 原生信号与硬件诊断应用（ArkTS + ArkUI Stage 模型），适配 **DevEco Studio 5.0 / 6.0 / 26.0+**，采用清新薄荷青 + 纯白通透卡片排版，支持浅色清新 / 深青护眼一键切换。
+一款**纯离线、零联网权限**的 HarmonyOS NEXT 原生信号与硬件诊断应用（ArkTS + ArkUI Stage 模型），适配 **DevEco Studio 5.0 / 6.0 / 26.0+**，采用清新薄荷青 + 纯白通透卡片排版，支持 **跟随系统 / 浅色 / 深色** 外观切换。
 
 ## 核心功能模块
 
@@ -27,6 +27,7 @@
 
 5. **离线安全与实用工具**
    - **纯离线声明**：`entry/src/main/module.json5` 未申请 `ohos.permission.INTERNET`
+   - **隐私同意与撤回**：首次启动隐私同意弹窗；设置页可随时查看声明或点击「撤回同意并退出」
    - **隐私遮罩（隐）**：一键脱敏经纬度、IP、MAC 与小区编号，方便安全截图
    - **锁定刷新（锁）**：一键暂停实时刷新定格页面
 
@@ -38,11 +39,11 @@
 
 ## 自动化测试与上架文档
 
-- **本地自动化测试与合规门禁**（零外部依赖，Node.js ≥ 22）：
+- **本地自动化测试与合规门禁**（零外部依赖，Node.js ≥ 22，覆盖单元测试、合规检查、采集器 Mock 运行态、UI 层级与 Z-order、`Index` 页面状态机逻辑与 Canvas 绘图回归）：
   ```bash
   node scripts/run_all_tests.mjs
   ```
-- **隐私政策文档与托管网页**：[docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) / [docs/privacy_policy.html](docs/privacy_policy.html)
+- **隐私政策文档与托管网页**：[docs/PRIVACY_POLICY.md](docs/PRIVACY_POLICY.md) / [docs/privacy_policy.html](docs/privacy_policy.html)（GitHub Pages 在线访问：[https://antigeneeal394.github.io/SignalDetection/privacy_policy.html](https://antigeneeal394.github.io/SignalDetection/privacy_policy.html)）
 - **华为应用市场（AppGallery Connect）正式打包与上架指南**：[docs/RELEASE_AND_APPGALLERY_GUIDE.md](docs/RELEASE_AND_APPGALLERY_GUIDE.md)
 - **应用市场 1024×1024 商店图标素材**：`store_assets/app_icon_1024.png`（另附 512×512：`store_assets/app_icon_512.png`）
 

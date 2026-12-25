@@ -9,35 +9,35 @@
 当前仓库已按华为应用市场（HarmonyOS NEXT）审核规范完成以下就绪项：
 
 1. **纯离线架构**：`entry/src/main/module.json5` **无 `ohos.permission.INTERNET`**，零第三方 SDK，符合“纯本地运行单机应用”定义。
-2. **首次启动隐私同意弹窗**：`Index.ets` 在用户点击「同意并进入」前**禁止一切硬件/网络/WiFi/定位采集**，拦截系统返回键防止绕过，点击「暂不同意并退出」直接调用 `terminateSelf()` 退出，且设置页内置常驻「隐私声明与权限使用说明」入口。
-3. **偏好持久化**：使用鸿蒙内置 `PersistentStorage` 持久化隐私同意状态、采样间隔、深浅色模式、隐私遮罩与屏幕常亮开关（已移除全部模拟演示数据，确保 100% 正式真机采集）。
+2. **首次启动隐私同意弹窗与撤回**：`Index.ets` 在用户点击「同意并进入」前**禁止一切硬件/网络/WiFi/定位采集**，拦截系统返回键防止绕过，点击「暂不同意并退出」直接调用 `terminateSelf()` 退出；设置页内置常驻「隐私声明与权限使用说明」入口，并支持「撤回同意并退出」。
+3. **偏好持久化**：使用鸿蒙内置 `PersistentStorage` 持久化隐私同意状态、采样间隔、外观主题（跟随系统 / 浅色 / 深色）、隐私遮罩与屏幕常亮开关（已移除全部模拟演示数据，确保 100% 正式真机采集）。
 4. **发布级图标素材**：
    - 分层图标：`AppScope/resources/base/media/{background,foreground}.png`（`1024×1024`）
    - 启动页图标：`entry/src/main/resources/base/media/startIcon.png`（`512×512`）
    - 应用市场商店图标：`store_assets/app_icon_1024.png`（`1024×1024` 24位不透明方形 PNG，可直接上传 HarmonyOS 开发者中心；另附 `512×512` 备用版 `store_assets/app_icon_512.png`）
 5. **设备类型收口**：`entry/src/main/module.json5` 已设为 `deviceTypes: ["phone"]`，避免因未专项适配平板横屏分屏导致审核驳回。
 6. **Release 混淆安全配置**：`entry/build-profile.json5` 中 `release` 的 `obfuscation` 已保持关闭，避免 ArkGuard 误混淆接口属性导致真机运行异常。
-7. **隐私政策网页就绪**：`docs/privacy_policy.html` 可一键通过 GitHub Pages 发布为公开 HTTPS 链接。
+7. **隐私政策网页已上线**：`docs/privacy_policy.html` 已通过 GitHub Pages 发布为公开 HTTPS 链接（HTTP 200）。
 
 ---
 
-## 二、真机上架前验收清单（Mate 90 Pro）
+## 二、真机上架前验收清单（鸿蒙真机）
 
-在开始正式签名打包前，建议先拉取最新代码并在 Mate 90 Pro 上用 Debug 跑一遍完整验收：
+在开始正式签名打包前，建议先拉取最新代码并在鸿蒙真机上用 Debug 跑一遍完整验收：
 
 ```powershell
 Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
 ```
 
-在 DevEco Studio 点击 ▶ 运行到 Mate 90 Pro，逐项确认：
+在 DevEco Studio 点击 ▶ 运行到鸿蒙真机，逐项确认：
 
 - [ ] **首次启动隐私弹窗**：弹窗自动弹出；点击「暂不同意并退出」能正常退出；重新打开点击「同意并进入」后正常开始采样；彻底杀掉应用重启后**不再重复弹窗**。
 - [ ] **蜂窝 Tab**：卡 1 / 卡 2 切换正常，显示运营商/制式/RSRP/RSRQ/SINR，60 秒趋势折线动态滚动；点击指标切换与「?」指南弹窗正常；「导出 TXT」能唤起系统文件选择器并成功保存。
 - [ ] **WiFi Tab**：连接 WiFi 时显示拓扑卡片（IP / SSID / 速率 / 频率 / 信道 / BSSID）和 RSSI 趋势曲线；授予位置权限后可扫描周边热点、切换 2.4G/5G/6G 过滤与 AP/MAC 聚合。
 - [ ] **位置 Tab**：室外空旷处授予位置权限后显示经纬度、精度、海拔、罗盘、星空图与实时 NMEA 报文弹窗（复制/清空正常）。
-- [ ] **设备 Tab**：正常显示 Mate 90 Pro 机型、存储容量条、分辨率/DPI、电池电量温度电压、HarmonyOS 版本与 API 等级。
-- [ ] **顶部工具栏与设置**：`隐`（隐私遮罩脱敏）、`锁`（冻结画面）、`夜/日`（深浅色主题且重启后保持）、`设`（采样频率、常亮、隐私声明再次查看）。
-- [ ] **截取商店宣传截图（至少 3 张）**：建议在 Mate 90 Pro 上分别截取「蜂窝信号页」「WiFi 信道分析页」「卫星星空图页」「设备信息页」（截图前可点击顶部 `隐` 隐藏个人 IP/MAC/坐标，分辨率满足 ≥ `1280×720`）。
+- [ ] **设备 Tab**：正常显示鸿蒙真机机型、存储容量条、分辨率/DPI、电池电量温度电压、HarmonyOS 版本与 API 等级。
+- [ ] **顶部工具栏与设置**：`隐`（隐私遮罩脱敏）、`锁`（冻结画面）、`夜/日`（深浅色快速切换）、`设`（采样频率、外观主题「跟随系统 / 浅色 / 深色」、常亮、隐私声明查看与「撤回同意并退出」）。
+- [ ] **截取商店宣传截图（至少 3 张）**：建议在鸿蒙真机上分别截取「蜂窝信号页」「WiFi 信道分析页」「卫星星空图页」「设备信息页」（截图前可点击顶部 `隐` 隐藏个人 IP/MAC/坐标，分辨率满足 ≥ `1280×720`）。
 
 ---
 
@@ -50,7 +50,7 @@ Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
   "app": {
     "bundleName": "com.signaldetection.app",
     "vendor": "signalclear",
-    "versionCode": 1000000,
+    "versionCode": 1000001,
     "versionName": "1.0.0",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
@@ -122,18 +122,13 @@ Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
 
 ---
 
-## 六、准备公开隐私政策 URL（GitHub Pages 一键托管）
+## 六、公开隐私政策 URL（GitHub Pages 已发布）
 
-华为应用市场要求即使纯离线应用也必须填写一个**可公网访问的 HTTPS 隐私政策网址**。当前仓库已内置 `docs/privacy_policy.html`，开启 GitHub Pages 只需 30 秒：
+华为应用市场要求即使纯离线应用也必须填写一个**可公网访问的 HTTPS 隐私政策网址**。当前仓库已开启 GitHub Pages（源分支 `main`、目录 `/docs`），以下链接已构建上线并可直接访问：
 
-1. 打开 GitHub 仓库页面：`https://github.com/antigeneeal394/SignalDetection/settings/pages`
-2. 在 **Build and deployment → Source** 选择 **`Deploy from a branch`**。
-3. Branch 选择 **`main`**，目录选择 **`/docs`**，点击 **Save**。
-4. 等待约 1 分钟后访问并验证以下链接能正常打开：
-   ```text
-   https://antigeneeal394.github.io/SignalDetection/privacy_policy.html
-   ```
-5. （可选）正式提交前，可在 `docs/privacy_policy.html` 末尾补充你的开发者联系邮箱。
+```text
+https://antigeneeal394.github.io/SignalDetection/privacy_policy.html
+```
 
 ---
 
@@ -155,16 +150,16 @@ Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
   > 2. WiFi 信号与信道分析：直观展示当前连接拓扑、速率、频率、信道与 60 秒 RSSI 曲线，支持 2.4G/5G/6G 信道占用图与 2.4G 最优空闲信道本地推荐。
   > 3. 位置与 GNSS 卫星定位：离线查看 WGS-84 经纬度、精度、海拔、方位罗盘、多星座（GPS/北斗/GLONASS/Galileo/QZSS）极坐标星空图及 NMEA-0183 原始报文。
   > 4. 设备与电池信息：清晰呈现机型、存储空间、屏幕分辨率/刷新率、电池健康/电压/温度及 HarmonyOS 系统参数。
-  > 5. 隐私与护眼设计：清新薄荷浅色与深青夜间双主题一键切换，内置「隐」一键隐私脱敏遮罩与「锁」画面冻结功能，截图分享更安心。
+  > 5. 隐私与护眼设计：支持跟随系统 / 浅色 / 深色三种外观主题，内置「隐」一键隐私脱敏遮罩、「锁」画面冻结与「撤回同意并退出」功能，使用更安心。
 - **新版本特性（v1.0.0）**：
   > 首个正式版本发布：支持双卡蜂窝信号检测、WiFi 2.4G/5G/6G 信道分析、GNSS 卫星星空图与 NMEA 报文查看、设备硬件状态检测及离线 TXT 诊断报告导出。
 - **应用分类**：实用工具（或 系统工具）
 - **应用图标**：上传仓库中的 `store_assets/app_icon_1024.png`（1024×1024 24位不透明 PNG）。
-- **应用截图**：上传第 2 节在 Mate 90 Pro 上截取的 3–5 张实机界面图。
+- **应用截图**：上传第 2 节在鸿蒙真机上截取的 3–5 张实机界面图。
 
 ### 3. 隐私声明与隐私标签（重点，防驳回）
 - **隐私声明（推荐方式）**：优先在 HarmonyOS 开发者中心启用 **「标准化隐私声明托管服务」**（在线勾选位置信息并生成官方托管链接，零 404 且审核更快）。
-  - 备用自建公开链接（已开启 GitHub Pages）：`https://antigeneeal394.github.io/SignalDetection/privacy_policy.html`
+  - 自建公开链接（GitHub Pages 已发布上线）：`https://antigeneeal394.github.io/SignalDetection/privacy_policy.html`
 - **隐私标签信息录入（⚠️ 必须与实际权限一致）**：
   - 华为审核将应用本地读取位置权限判定为收集位置信息，**切勿勾选「否（未收集）」**。
   - 应选择 **「是（收集数据）」**，在 **位置信息** 中勾选 **「其他大致位置信息」** 与 **「其他精确位置信息」**：
