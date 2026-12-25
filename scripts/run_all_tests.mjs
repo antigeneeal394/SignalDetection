@@ -155,6 +155,16 @@ function parseJson5Loose(raw) {
   return JSON.parse(cleaned);
 }
 
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
 function inspectPng(absPath) {
   const buf = fs.readFileSync(absPath);
   const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -164,6 +174,7 @@ function inspectPng(absPath) {
   let height = 0;
   let bitDepth = 0;
   let colorType = 0;
+  let interlace = 0;
   const idatChunks = [];
   while (offset + 8 <= buf.length) {
     const length = buf.readUInt32BE(offset);
@@ -174,18 +185,53 @@ function inspectPng(absPath) {
       height = data.readUInt32BE(4);
       bitDepth = data.readUInt8(8);
       colorType = data.readUInt8(9);
+      interlace = data.readUInt8(12);
     } else if (type === 'IDAT') {
       idatChunks.push(data);
     }
     offset += 12 + length;
   }
   let cornerAlpha = 255;
-  if (colorType === 6 && idatChunks.length > 0) {
+  let minAlpha = 255;
+  let maxAlpha = 255;
+  if ((colorType === 6 || colorType === 4) && idatChunks.length > 0) {
+    assert.equal(bitDepth, 8, `Unsupported bitDepth ${bitDepth} for alpha scan: ${absPath}`);
+    assert.equal(interlace, 0, `Unsupported interlaced PNG for alpha scan: ${absPath}`);
+    const bpp = colorType === 6 ? 4 : 2;
+    const stride = width * bpp;
     const raw = zlib.inflateSync(Buffer.concat(idatChunks));
-    // Row 0 starts with filter byte (0), then pixel (0,0) RGBA
-    cornerAlpha = raw[4];
+    assert.equal(raw.length, height * (stride + 1), `Unexpected inflated PNG size: ${absPath}`);
+    const prev = new Uint8Array(stride);
+    const curr = new Uint8Array(stride);
+    minAlpha = 255;
+    maxAlpha = 0;
+    for (let y = 0; y < height; y++) {
+      const rowStart = y * (stride + 1);
+      const filter = raw[rowStart];
+      for (let x = 0; x < stride; x++) {
+        const val = raw[rowStart + 1 + x];
+        const a = x >= bpp ? curr[x - bpp] : 0;
+        const b = prev[x];
+        const c = x >= bpp ? prev[x - bpp] : 0;
+        if (filter === 0) curr[x] = val;
+        else if (filter === 1) curr[x] = (val + a) & 0xff;
+        else if (filter === 2) curr[x] = (val + b) & 0xff;
+        else if (filter === 3) curr[x] = (val + ((a + b) >> 1)) & 0xff;
+        else if (filter === 4) curr[x] = (val + paethPredictor(a, b, c)) & 0xff;
+        else throw new Error(`Unsupported PNG filter ${filter} in ${absPath}`);
+      }
+      if (y === 0) {
+        cornerAlpha = curr[bpp - 1];
+      }
+      for (let x = bpp - 1; x < stride; x += bpp) {
+        const alpha = curr[x];
+        if (alpha < minAlpha) minAlpha = alpha;
+        if (alpha > maxAlpha) maxAlpha = alpha;
+      }
+      prev.set(curr);
+    }
   }
-  return { width, height, bitDepth, colorType, cornerAlpha };
+  return { width, height, bitDepth, colorType, cornerAlpha, minAlpha, maxAlpha };
 }
 
 function walkFiles(dir, predicate, acc = []) {
@@ -921,27 +967,34 @@ try {
         const info = inspectPng(path.join(REPO_ROOT, rel));
         assert.equal(info.width, 1024, `${rel} width`);
         assert.equal(info.height, 1024, `${rel} height`);
-        assert.equal(info.cornerAlpha, 255, `${rel} must be opaque`);
+        assert.equal(info.minAlpha, 255, `${rel} must be fully opaque across all pixels`);
+        assert.equal(info.maxAlpha, 255, `${rel} must be fully opaque across all pixels`);
       }
       for (const rel of ['AppScope/resources/base/media/foreground.png', 'entry/src/main/resources/base/media/foreground.png']) {
         const info = inspectPng(path.join(REPO_ROOT, rel));
         assert.equal(info.width, 1024, `${rel} width`);
         assert.equal(info.height, 1024, `${rel} height`);
         assert.equal(info.cornerAlpha, 0, `${rel} must have transparent background`);
+        assert.equal(info.minAlpha, 0, `${rel} must contain transparent pixels`);
+        assert.equal(info.maxAlpha, 255, `${rel} must contain opaque artwork pixels`);
       }
       const startIcon = inspectPng(path.join(REPO_ROOT, 'entry/src/main/resources/base/media/startIcon.png'));
       assert.equal(startIcon.width, 512);
       assert.equal(startIcon.height, 512);
+      assert.equal(startIcon.minAlpha, 0, 'startIcon.png must have transparent background');
+      assert.equal(startIcon.maxAlpha, 255, 'startIcon.png must have opaque artwork');
 
       const storeIcon1024 = inspectPng(path.join(REPO_ROOT, 'store_assets/app_icon_1024.png'));
       assert.equal(storeIcon1024.width, 1024);
       assert.equal(storeIcon1024.height, 1024);
-      assert.equal(storeIcon1024.cornerAlpha, 255, 'AppGallery 1024px store icon must be full-bleed opaque square');
+      assert.equal(storeIcon1024.minAlpha, 255, 'AppGallery 1024px store icon must be full-bleed opaque square');
+      assert.equal(storeIcon1024.maxAlpha, 255, 'AppGallery 1024px store icon must be full-bleed opaque square');
 
       const storeIcon512 = inspectPng(path.join(REPO_ROOT, 'store_assets/app_icon_512.png'));
       assert.equal(storeIcon512.width, 512);
       assert.equal(storeIcon512.height, 512);
-      assert.equal(storeIcon512.cornerAlpha, 255, 'AppGallery 512px store icon must be full-bleed opaque square');
+      assert.equal(storeIcon512.minAlpha, 255, 'AppGallery 512px store icon must be full-bleed opaque square');
+      assert.equal(storeIcon512.maxAlpha, 255, 'AppGallery 512px store icon must be full-bleed opaque square');
     });
 
     test('AppGallery first-launch privacy consent gate, release docs & .gitignore key protection', () => {
@@ -980,7 +1033,20 @@ try {
         assert.ok(!/\btxLinkSpeed\b(?!Mbps)/.test(codeOnly), `Banned non-existent WifiLinkedInfo.txLinkSpeed in ${rel}`);
         assert.ok(!/locationScenario\s*:\s*0x/.test(codeOnly), `Banned numeric locationScenario in ${rel}`);
         assert.ok(!/\bArray\.from\s*\(/.test(codeOnly), `Banned Array.from() in strict ArkTS: ${rel}`);
-        assert.ok(!/:\s*any\b/.test(codeOnly), `Banned explicit 'any' type in ${rel}`);
+        assert.ok(!/\b(?:any|unknown)\b/.test(codeOnly), `Banned 'any'/'unknown' in strict ArkTS: ${rel}`);
+        assert.ok(!/(?<![=!])==(?!=)|(?<!=)!=(?!=)/.test(codeOnly), `Banned loose equality '=='/'!=' in ${rel}`);
+        assert.ok(!/\bObject\./.test(codeOnly), `Banned Object.* static call in strict ArkTS: ${rel}`);
+        assert.ok(!/\bJSON\.parse\b/.test(codeOnly), `Banned JSON.parse in strict ArkTS: ${rel}`);
+        assert.ok(!/\bfor\s*\([^)]*\bin\b/.test(codeOnly), `Banned for..in loop in strict ArkTS: ${rel}`);
+        assert.ok(!/\bconsole\./.test(codeOnly), `Banned console.* call (use hilog) in ${rel}`);
+        assert.ok(!/\.\.\.[A-Za-z_$\[]/.test(codeOnly), `Banned spread operator in strict ArkTS: ${rel}`);
+        assert.ok(!/\b(?:var|delete)\s+/.test(codeOnly), `Banned 'var'/'delete' in strict ArkTS: ${rel}`);
+        assert.ok(!/\bglobalThis\b/.test(codeOnly), `Banned globalThis in strict ArkTS: ${rel}`);
+        assert.ok(!/[A-Za-z0-9_)\]]!(?![=])/.test(codeOnly), `Banned non-null assertion '!' in strict ArkTS: ${rel}`);
+        assert.ok(!/\b(?:eval|new\s+Function)\b/.test(codeOnly), `Banned eval/new Function in ${rel}`);
+        assert.ok(!/\brequire\s*\(/.test(codeOnly), `Banned CommonJS require() in ${rel}`);
+        assert.ok(!/\b(?:const|let)\s*[\{\[]/.test(codeOnly), `Banned destructuring declaration in strict ArkTS: ${rel}`);
+        assert.ok(!/^\s*import\s+['"]/m.test(src), `Banned side-effect import in ${rel}`);
         assert.ok(!/DemoDataProvider|demoMode|pref_demoMode/.test(src), `Banned demo/test code found in ${rel}`);
 
         // Verify all relative imports point to existing .ets files

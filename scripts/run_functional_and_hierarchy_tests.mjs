@@ -431,6 +431,8 @@ function createMockCanvasCtx(width = 360, height = 200) {
     fillText(txt, x, y) {
       assert.equal(typeof txt, 'string');
       checkNums('fillText', [x, y]);
+      if (!ops.textCalls) ops.textCalls = [];
+      ops.textCalls.push({ txt, x, y });
     },
     createLinearGradient(x0, y0, x1, y1) {
       checkNums('createLinearGradient', [x0, y0, x1, y1]);
@@ -470,6 +472,7 @@ export class CanvasRunner {
   gridLevels: number[] = [-65, -90, -115];
   unit: string = 'dBm';
   accentColor: string = '#0B7A70';
+  refreshIntervalSec: number = 2;
   satellites: any[] = [];
   run() { this.draw(); }
 ${lines.join('\n')}
@@ -1031,11 +1034,33 @@ try {
       }, 340, 205);
       assert.ok(emptyWifiOps.includes('fillText'));
 
-      // SatelliteSkyPlotCanvas
+      // Dense >9-channel axis: verify X-axis tick labels maintain >=30px spacing (minTickGap)
+      const denseAps = [];
+      for (let ch = 1; ch <= 13; ch++) {
+        denseAps.push({
+          ssid: `CH${ch}`, bssid: `11:22:33:44:55:${String(ch).padStart(2, '0')}`,
+          rssi: -50 - ch, frequencyMhz: 2407 + ch * 5, channel: ch, bandwidthMhz: 20,
+          wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2'
+        });
+      }
+      const denseOps = await runCanvasDraw('entry/src/main/ets/components/WifiChannelCanvas.ets', {
+        accessPoints: denseAps, bandFilter: WifiBandFilter.BAND_24G, darkMode: false, privacyMask: false
+      }, 340, 205);
+      const maxY = Math.max(...(denseOps.textCalls || []).map((t) => t.y));
+      const xTicks = (denseOps.textCalls || []).filter((t) => t.y === maxY).sort((a, b) => a.x - b.x);
+      assert.ok(xTicks.length >= 2 && xTicks.length <= 10, `Unexpected dense X-axis tick count: ${xTicks.length}`);
+      for (let i = 1; i < xTicks.length; i++) {
+        assert.ok(xTicks[i].x - xTicks[i - 1].x >= 30, `X-axis ticks overlap: ${xTicks[i - 1].txt}@${xTicks[i - 1].x} vs ${xTicks[i].txt}@${xTicks[i].x}`);
+      }
+
+      // SatelliteSkyPlotCanvas (covers all 6 GnssConstellation variants incl. SBAS & OTHER)
       const sats = [
         { svid: 1, constellation: GnssConstellation.GPS, azimuthDeg: 0, elevationDeg: 90, cn0DbHz: 40, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
         { svid: 206, constellation: GnssConstellation.BEIDOU, azimuthDeg: 135, elevationDeg: 35, cn0DbHz: 32, carrierFrequencyMhz: 1561.1, hasAlmanac: true, hasEphemeris: true, usedInFix: false },
-        { svid: 72, constellation: GnssConstellation.GLONASS, azimuthDeg: 270, elevationDeg: 0, cn0DbHz: 20, carrierFrequencyMhz: null, hasAlmanac: false, hasEphemeris: false, usedInFix: false }
+        { svid: 72, constellation: GnssConstellation.GLONASS, azimuthDeg: 270, elevationDeg: 0, cn0DbHz: 20, carrierFrequencyMhz: null, hasAlmanac: false, hasEphemeris: false, usedInFix: false },
+        { svid: 11, constellation: GnssConstellation.GALILEO, azimuthDeg: 45, elevationDeg: 60, cn0DbHz: 36, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
+        { svid: 133, constellation: GnssConstellation.SBAS, azimuthDeg: 180, elevationDeg: 45, cn0DbHz: 28, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: false, usedInFix: false },
+        { svid: 193, constellation: GnssConstellation.OTHER, azimuthDeg: 315, elevationDeg: 25, cn0DbHz: 24, carrierFrequencyMhz: null, hasAlmanac: false, hasEphemeris: false, usedInFix: false }
       ];
       const satOpsLight = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: false }, 250, 250);
       const satOpsDark = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: true }, 250, 250);
