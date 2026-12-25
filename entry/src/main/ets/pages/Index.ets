@@ -220,8 +220,9 @@ struct Index {
 
       this.privacyAccepted = accepted;
       this.showPrivacyDialog = !accepted;
+      const safeRefreshSec: number = Number.isFinite(refreshSec) ? Math.max(1, Math.min(10, refreshSec)) : 2;
       this.settings = {
-        refreshIntervalSec: Math.max(1, Math.min(10, refreshSec)),
+        refreshIntervalSec: safeRefreshSec,
         darkMode: darkMode,
         privacyMaskEnabled: privacyMask,
         isFrozen: false,
@@ -313,9 +314,6 @@ struct Index {
       return;
     }
     this.checkLocationPermission();
-    if (this.hasLocationPermission && this.locationCollector !== null) {
-      this.locationCollector.start();
-    }
     this.restartPollingTimer();
   }
 
@@ -380,11 +378,18 @@ struct Index {
       this.hasLocationPermission = approxStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED ||
         fineStatus === abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED;
 
-      if (this.hasLocationPermission && this.locationCollector !== null) {
-        this.locationCollector.start();
+      if (this.locationCollector !== null) {
+        if (this.hasLocationPermission) {
+          this.locationCollector.start();
+        } else {
+          this.locationCollector.stop();
+        }
       }
     } catch (_err) {
       this.hasLocationPermission = false;
+      if (this.locationCollector !== null) {
+        this.locationCollector.stop();
+      }
     }
   }
 
@@ -1347,6 +1352,7 @@ struct Index {
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
+              refreshIntervalSec: this.settings.refreshIntervalSec,
               onSelectSlot: (idx: number) => {
                 this.selectedSimSlot = idx;
               },
@@ -1374,6 +1380,7 @@ struct Index {
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
+              refreshIntervalSec: this.settings.refreshIntervalSec,
               onSelectBand: (b: WifiBandFilter) => {
                 this.wifiBandFilter = b;
               },

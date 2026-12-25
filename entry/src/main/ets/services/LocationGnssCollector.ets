@@ -146,19 +146,29 @@ export class LocationGnssCollector {
   }
 
   private applySatellites(status: geoLocationManager.SatelliteStatusInfo): void {
-    const count: number = status.satellitesNumber;
+    const rawCount: number = status.satellitesNumber;
+    const count: number = Number.isFinite(rawCount) ? Math.max(0, Math.min(256, Math.floor(rawCount))) : 0;
+    const satIds: Array<number> = status.satelliteIds ?? [];
+    const cn0s: Array<number> = status.carrierToNoiseDensitys ?? [];
+    const alts: Array<number> = status.altitudes ?? [];
+    const azims: Array<number> = status.azimuths ?? [];
+    const freqs: Array<number> = status.carrierFrequencies ?? [];
     const list: SatelliteInfo[] = [];
     const constellations: Array<geoLocationManager.SatelliteConstellationCategory> | undefined =
       status.satelliteConstellation;
     const addInfos: Array<number> | undefined = status.satelliteAdditionalInfo;
 
     for (let i = 0; i < count; i++) {
-      const svid: number = i < status.satelliteIds.length ? status.satelliteIds[i] : 0;
-      const cn0: number = i < status.carrierToNoiseDensitys.length ? status.carrierToNoiseDensitys[i] : 0;
-      const elev: number = i < status.altitudes.length ? status.altitudes[i] : 0;
-      const azim: number = i < status.azimuths.length ? status.azimuths[i] : 0;
-      const freqHz: number = i < status.carrierFrequencies.length ? status.carrierFrequencies[i] : 0;
-      const freqMhz: number | null = freqHz > 0 ? freqHz / 1000000 : null;
+      const rawSvid: number = i < satIds.length ? satIds[i] : 0;
+      const svid: number = Number.isFinite(rawSvid) && rawSvid >= 0 ? Math.floor(rawSvid) : 0;
+      const rawCn0: number = i < cn0s.length ? cn0s[i] : 0;
+      const cn0: number = Number.isFinite(rawCn0) && rawCn0 >= 0 ? rawCn0 : 0;
+      const rawElev: number = i < alts.length ? alts[i] : 0;
+      const elev: number = Number.isFinite(rawElev) ? Math.max(-90, Math.min(90, rawElev)) : 0;
+      const rawAzim: number = i < azims.length ? azims[i] : 0;
+      const azim: number = Number.isFinite(rawAzim) ? ((rawAzim % 360) + 360) % 360 : 0;
+      const rawFreqHz: number = i < freqs.length ? freqs[i] : 0;
+      const freqMhz: number | null = Number.isFinite(rawFreqHz) && rawFreqHz > 0 ? rawFreqHz / 1000000 : null;
 
       let constellation: GnssConstellation = GnssConstellation.GPS;
       if (constellations !== undefined && i < constellations.length) {
@@ -167,10 +177,11 @@ export class LocationGnssCollector {
         constellation = this.inferConstellationBySvid(svid);
       }
 
-      const bits: number = addInfos !== undefined && i < addInfos.length ? addInfos[i] : 0;
+      const rawBits: number = addInfos !== undefined && i < addInfos.length ? addInfos[i] : 0;
+      const bits: number = Number.isFinite(rawBits) ? rawBits : 0;
       const hasEphemeris: boolean = (bits & 1) !== 0;
       const hasAlmanac: boolean = (bits & 2) !== 0;
-      const usedInFix: boolean = (bits & 4) !== 0 || cn0 >= 30;
+      const usedInFix: boolean = (bits & 4) !== 0;
 
       list.push({
         svid: svid,

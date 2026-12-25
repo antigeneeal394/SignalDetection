@@ -128,6 +128,27 @@
       font-size: 12.5px;
       margin-top: 22px;
     }
+    a {
+      color: var(--primary);
+      text-decoration: none;
+      word-break: break-all;
+    }
+    a:hover { text-decoration: underline; }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0B1517;
+        --card: #122124;
+        --primary: #2DD4BF;
+        --primary-soft: #122F30;
+        --text: #EAF6F5;
+        --sub: #97B5B8;
+        --muted: #7E9EA1;
+        --border: #20383D;
+      }
+      .highlight { color: #99F6E4; }
+      th { background: #172A2E; }
+      code { background: #172A2E; color: #5EEAD4; }
+    }
     @media (max-width: 600px) {
       .hero { padding: 22px 18px; }
       .card { padding: 16px 16px; }
@@ -208,7 +229,7 @@
         <li><strong>撤回隐私同意</strong>：您可随时在应用内「设置 → 隐私声明与权限使用说明」中点击「撤回同意并退出」，撤回后本应用将立即停止一切本地读取并清除同意状态。</li>
         <li><strong>随时撤回权限</strong>：您可在系统「设置 → 应用和元服务 → 清讯信号 → 权限」中随时关闭位置权限，关闭后仍可正常使用蜂窝信号与设备硬件检测功能。</li>
         <li><strong>彻底删除数据</strong>：本应用无需账号且不存储云端数据，直接卸载本应用即可彻底清除全部本地偏好记录，无任何云端残留。</li>
-        <li><strong>联系开发者</strong>：开发者为清讯信号（SignalClear）个人开发者（<code>antigeneeal394</code>）。如对本隐私政策或个人信息保护有任何疑问或建议，请通过官方技术支持页面提交反馈：<code>https://github.com/antigeneeal394/SignalDetection/issues</code>，我们将在 15 个工作日内予以回复。</li>
+        <li><strong>联系开发者</strong>：开发者为清讯信号（SignalClear）个人开发者（<code>antigeneeal394</code>）。如对本隐私政策或个人信息保护有任何疑问或建议，请通过官方技术支持页面提交反馈：<a href="https://github.com/antigeneeal394/SignalDetection/issues" target="_blank" rel="noopener noreferrer">https://github.com/antigeneeal394/SignalDetection/issues</a>，我们将在 15 个工作日内予以回复。</li>
       </ul>
     </section>
 

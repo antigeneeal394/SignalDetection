@@ -30,7 +30,7 @@ export class SignalConverters {
   }
 
   static wifiFrequencyToChannel(freqMhz: number | null): number | null {
-    if (freqMhz === null || freqMhz <= 0) {
+    if (freqMhz === null || !Number.isFinite(freqMhz) || freqMhz <= 0) {
       return null;
     }
     if (freqMhz === 2484) {
@@ -52,6 +52,9 @@ export class SignalConverters {
   }
 
   static wifiFrequencyToBand(freqMhz: number): WifiBandFilter {
+    if (!Number.isFinite(freqMhz)) {
+      return WifiBandFilter.ALL;
+    }
     if (freqMhz >= 2400 && freqMhz <= 2500) {
       return WifiBandFilter.BAND_24G;
     }
@@ -65,7 +68,7 @@ export class SignalConverters {
   }
 
   static intToIpv4(ipNum: number): string {
-    if (ipNum === 0) {
+    if (!Number.isFinite(ipNum) || ipNum === 0) {
       return '-';
     }
     const b1: number = (ipNum >>> 24) & 0xFF;
@@ -76,7 +79,7 @@ export class SignalConverters {
   }
 
   static gradeRsrp(rsrp: number | null): SignalQuality {
-    if (rsrp === null || rsrp < -160 || rsrp > -30) {
+    if (rsrp === null || !Number.isFinite(rsrp) || rsrp < -160 || rsrp > -30) {
       return SignalQuality.UNKNOWN;
     }
     if (rsrp >= -85) return SignalQuality.EXCELLENT;
@@ -86,7 +89,7 @@ export class SignalConverters {
   }
 
   static gradeRsrq(rsrq: number | null): SignalQuality {
-    if (rsrq === null || rsrq < -40 || rsrq > 0) {
+    if (rsrq === null || !Number.isFinite(rsrq) || rsrq < -40 || rsrq > 0) {
       return SignalQuality.UNKNOWN;
     }
     if (rsrq >= -8) return SignalQuality.EXCELLENT;
@@ -96,7 +99,7 @@ export class SignalConverters {
   }
 
   static gradeSinr(sinr: number | null): SignalQuality {
-    if (sinr === null || sinr < -30 || sinr > 50) {
+    if (sinr === null || !Number.isFinite(sinr) || sinr < -30 || sinr > 50) {
       return SignalQuality.UNKNOWN;
     }
     if (sinr >= 15) return SignalQuality.EXCELLENT;
@@ -106,7 +109,7 @@ export class SignalConverters {
   }
 
   static gradeWifiRssi(rssi: number | null): SignalQuality {
-    if (rssi === null || rssi <= -127 || rssi > 0) {
+    if (rssi === null || !Number.isFinite(rssi) || rssi <= -127 || rssi > 0) {
       return SignalQuality.UNKNOWN;
     }
     if (rssi >= -55) return SignalQuality.EXCELLENT;
@@ -116,8 +119,9 @@ export class SignalConverters {
   }
 
   static rsrpToBars(rsrp: number | null, fallbackLevel: number = 0): number {
-    if (rsrp === null) {
-      return Math.max(0, Math.min(4, fallbackLevel));
+    if (rsrp === null || !Number.isFinite(rsrp)) {
+      const safeFallback: number = Number.isFinite(fallbackLevel) ? fallbackLevel : 0;
+      return Math.max(0, Math.min(4, Math.floor(safeFallback)));
     }
     if (rsrp >= -85) return 4;
     if (rsrp >= -98) return 3;
@@ -129,7 +133,7 @@ export class SignalConverters {
   static recommendBest24GChannels(aps: WifiAccessPoint[]): number[] {
     const band24: WifiAccessPoint[] = [];
     for (let i = 0; i < aps.length; i++) {
-      if (aps[i].band === WifiBandFilter.BAND_24G) {
+      if (aps[i].band === WifiBandFilter.BAND_24G && Number.isFinite(aps[i].rssi) && Number.isFinite(aps[i].channel)) {
         band24.push(aps[i]);
       }
     }
@@ -200,7 +204,7 @@ export class SignalConverters {
   }
 
   static bearingToCompass(bearingDeg: number | null): string {
-    if (bearingDeg === null) {
+    if (bearingDeg === null || !Number.isFinite(bearingDeg)) {
       return '-';
     }
     const normalized: number = ((bearingDeg % 360) + 360) % 360;
@@ -213,7 +217,15 @@ export class SignalConverters {
     if (!privacyEnabled || value === '-' || value.trim().length === 0) {
       return value;
     }
-    if (value.indexOf(':') >= 0 && value.length >= 12) {
+    if (value.indexOf(',') >= 0) {
+      const parts: string[] = value.split(',');
+      const maskedParts: string[] = [];
+      for (let i = 0; i < parts.length; i++) {
+        maskedParts.push(SignalConverters.maskIfPrivate(parts[i].trim(), true, keepPrefix));
+      }
+      return maskedParts.join(', ');
+    }
+    if (/^[0-9A-Fa-f:]{12,}$/.test(value) && value.indexOf(':') >= 0) {
       return `${value.slice(0, 5)}:**:**:${value.slice(value.length - 2)}`;
     }
     const dots: string[] = value.split('.');
@@ -227,7 +239,7 @@ export class SignalConverters {
   }
 
   static maskCoordinate(coord: number | null, privacyEnabled: boolean): string {
-    if (coord === null) {
+    if (coord === null || !Number.isFinite(coord)) {
       return '-';
     }
     const formatted: string = coord.toFixed(6);

@@ -726,6 +726,53 @@ try {
       for (const c of CHANNEL_CURVE_COLORS_DARK) {
         assert.match(String(c), /^#[0-9A-Fa-f]{6}$/);
       }
+
+      // WCAG AA (>= 4.5:1) contrast gate for key text, status, and skyplot pairs
+      const relLum = (hex) => {
+        const clean = hex.replace('#', '');
+        const vals = [0, 2, 4].map((i) => {
+          const v = parseInt(clean.slice(i, i + 2), 16) / 255;
+          return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2];
+      };
+      const contrast = (a, b) => {
+        const la = relLum(a);
+        const lb = relLum(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+      };
+      for (const pal of [LIGHT_PALETTE, DARK_PALETTE]) {
+        assert.ok(contrast(pal.textPrimary, pal.card) >= 4.5, 'textPrimary/card contrast');
+        assert.ok(contrast(pal.textSecondary, pal.card) >= 4.5, 'textSecondary/card contrast');
+        assert.ok(contrast(pal.textMuted, pal.card) >= 4.5, 'textMuted/card contrast');
+        assert.ok(contrast(pal.textMuted, pal.subtleTile) >= 4.5, 'textMuted/subtleTile contrast');
+        assert.ok(contrast(pal.primary, pal.card) >= 4.5, 'primary/card contrast');
+        assert.ok(contrast(pal.primary, pal.primarySoft) >= 4.5, 'primary/primarySoft contrast');
+        assert.ok(contrast(pal.onPrimary, pal.primary) >= 4.5, 'onPrimary/primary contrast');
+        assert.ok(contrast(pal.secondary, pal.secondarySoft) >= 4.5, 'secondary/secondarySoft contrast');
+        assert.ok(contrast(pal.excellent, pal.excellentBg) >= 4.5, 'excellent/excellentBg contrast');
+        assert.ok(contrast(pal.good, pal.goodBg) >= 4.5, 'good/goodBg contrast');
+        assert.ok(contrast(pal.fair, pal.fairBg) >= 4.5, 'fair/fairBg contrast');
+        assert.ok(contrast(pal.poor, pal.poorBg) >= 4.5, 'poor/poorBg contrast');
+        const dotInk = pal.isDark ? '#0B1517' : '#FFFFFF';
+        for (const c of [GnssConstellation.GPS, GnssConstellation.BEIDOU, GnssConstellation.GLONASS, GnssConstellation.GALILEO, GnssConstellation.QZSS]) {
+          assert.ok(contrast(dotInk, FreshTheme.constellationColor(pal, c)) >= 4.5, `skyplot ${c} contrast (dark=${pal.isDark})`);
+        }
+      }
+
+      // SignalConverters NaN / Infinity / multi-IP / colon-SSID guards
+      assert.equal(SignalConverters.gradeRsrp(Number.NaN), SignalQuality.UNKNOWN);
+      assert.equal(SignalConverters.gradeRsrq(Number.NaN), SignalQuality.UNKNOWN);
+      assert.equal(SignalConverters.gradeSinr(Number.POSITIVE_INFINITY), SignalQuality.UNKNOWN);
+      assert.equal(SignalConverters.gradeWifiRssi(Number.NaN), SignalQuality.UNKNOWN);
+      assert.equal(SignalConverters.rsrpToBars(Number.NaN, Number.NaN), 0);
+      assert.equal(SignalConverters.bearingToCompass(Number.NaN), '-');
+      assert.equal(SignalConverters.maskCoordinate(Number.NaN, true), '-');
+      assert.equal(SignalConverters.wifiFrequencyToChannel(Number.NaN), null);
+      assert.equal(SignalConverters.wifiFrequencyToBand(Number.NaN), WifiBandFilter.ALL);
+      assert.equal(SignalConverters.intToIpv4(Number.NaN), '-');
+      assert.equal(SignalConverters.maskIfPrivate('192.168.1.1, 8.8.8.8', true), '192.168.*.*, 8.8.*.*');
+      assert.equal(SignalConverters.maskIfPrivate('Room:301_HomeWifi', true, 3), 'Roo****i');
     });
   });
 

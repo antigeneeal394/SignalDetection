@@ -97,14 +97,14 @@ export class CellularCollector {
 
   async collectSlots(previousSlots: SimSlotState[]): Promise<SimSlotState[]> {
     const now: number = Date.now();
-    let defaultDataSlot: number = 0;
+    let defaultDataSlot: number = -1;
     try {
       defaultDataSlot = await data.getDefaultCellularDataSlotId();
     } catch (_err) {
       try {
         defaultDataSlot = await radio.getPrimarySlotId();
       } catch (_err2) {
-        defaultDataSlot = 0;
+        defaultDataSlot = -1;
       }
     }
 
@@ -177,11 +177,11 @@ export class CellularCollector {
       if (netState.plmnNumeric && netState.plmnNumeric.length >= 5) {
         plmn = netState.plmnNumeric;
       }
-      isRoaming = netState.isRoaming;
+      isRoaming = Boolean(netState.isRoaming);
       regStateLabel = CellularCollector.mapRegState(Number(netState.regState));
       dataNetType = CellularCollector.mapRadioTech(Number(netState.cfgTech));
       nsaStatus = CellularCollector.mapNsaState(Number(netState.nsaState));
-      isCaActive = netState.isCaActive;
+      isCaActive = Boolean(netState.isCaActive);
     } catch (_err) {
       // Network state unavailable
     }
@@ -189,11 +189,23 @@ export class CellularCollector {
     try {
       const signals: Array<radio.SignalInformation> = await radio.getSignalInformation(slotIndex);
       if (signals.length > 0) {
-        const primarySig: radio.SignalInformation = signals[0];
-        cellType = CellularCollector.mapNetworkType(Number(primarySig.signalType));
-        signalLevel = primarySig.signalLevel;
-        if (primarySig.dBm < 0 && primarySig.dBm > -160) {
-          rsrp = primarySig.dBm;
+        let chosen: radio.SignalInformation = signals[0];
+        let chosenScore: number = -1;
+        for (let i = 0; i < signals.length; i++) {
+          const sig: radio.SignalInformation = signals[i];
+          const validDbm: boolean = Number.isFinite(sig.dBm) && sig.dBm < 0 && sig.dBm > -160;
+          const sigType: number = Number(sig.signalType);
+          const score: number = (validDbm ? 100 : 0) + (sigType === 6 ? 20 : (sigType === 5 ? 10 : 0));
+          if (score > chosenScore) {
+            chosenScore = score;
+            chosen = sig;
+          }
+        }
+        cellType = CellularCollector.mapNetworkType(Number(chosen.signalType));
+        const rawLevel: number = Number(chosen.signalLevel);
+        signalLevel = Number.isFinite(rawLevel) ? Math.max(0, Math.min(4, Math.floor(rawLevel))) : 0;
+        if (Number.isFinite(chosen.dBm) && chosen.dBm < 0 && chosen.dBm > -160) {
+          rsrp = chosen.dBm;
         }
       }
     } catch (_err) {

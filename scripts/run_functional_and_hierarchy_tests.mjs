@@ -241,7 +241,10 @@ export const sim = {
   async getSimOperatorNumeric(slot: number) { return m().plmn[slot]; }
 };
 export const radio = {
-  async getPrimarySlotId() { return m().defaultDataSlot; },
+  async getPrimarySlotId() {
+    if (m().throwOn.primarySlot) throw new Error('primary slot fail');
+    return m().defaultDataSlot;
+  },
   async getNetworkState(slot: number) {
     if (m().throwOn.netState) throw new Error('netState fail');
     return m().netState[slot];
@@ -604,12 +607,27 @@ try {
       }
       assert.equal(cur[0].history.length, 32);
 
-      // Error resilience
+      // Error resilience & -1 default data slot fallback (must NOT falsely mark slot 0 as main card)
       mocks.cellular.throwOn.defaultSlot = true;
+      mocks.cellular.throwOn.primarySlot = true;
       mocks.cellular.throwOn.netState = true;
       mocks.cellular.throwOn.signals = true;
       const safe = await collector.collectSlots(cur);
       assert.equal(safe.length, 2);
+      assert.equal(safe[0].isDefaultData, false, 'Failed default slot lookup must fallback to -1');
+      assert.equal(safe[1].isDefaultData, false);
+
+      // Multi-entry signals array: prefer valid 5G NR entry over invalid index-0 LTE entry
+      mocks.cellular.throwOn.netState = false;
+      mocks.cellular.throwOn.signals = false;
+      mocks.cellular.signals = [
+        [{ signalType: 5, signalLevel: 1, dBm: 0 }, { signalType: 6, signalLevel: 9, dBm: -92 }],
+        []
+      ];
+      const multi = await collector.collectSlots(cur);
+      assert.equal(multi[0].servingCell.cellType, '5G NR');
+      assert.equal(multi[0].servingCell.rsrp, -92);
+      assert.equal(multi[0].servingCell.signalLevel, 4, 'signalLevel must clamp to [0, 4]');
     });
 
     await test('WifiCollector: STRICT permission gate blocks getScanInfoList before location grant', async () => {
@@ -639,6 +657,7 @@ try {
       mocks.wifi.scanList = [
         { ssid: 'WeakAP', bssid: '11:11:11:11:11:11', rssi: -80, frequency: 2437, channelWidth: 0, supportedWifiCategory: 1, securityType: 3, capabilities: '' },
         { ssid: 'BadFreq', bssid: '22:22:22:22:22:22', rssi: -40, frequency: 3500, channelWidth: 0, supportedWifiCategory: 1, securityType: 3, capabilities: '' },
+        { ssid: 'BadRssi', bssid: '33:33:33:33:33:33', rssi: -127, frequency: 2412, channelWidth: 0, supportedWifiCategory: 1, securityType: 3, capabilities: '' },
         { ssid: 'Home-5G', bssid: 'AA:BB:CC:DD:EE:01', rssi: -52, frequency: 5180, channelWidth: 2, supportedWifiCategory: 2, securityType: 4, capabilities: '' }
       ];
 
@@ -646,13 +665,14 @@ try {
       assert.equal(mocks.wifi.scanCalls, 0, 'CRITICAL: getScanInfoList MUST NOT run without location permission');
       assert.equal(state.scanResults.length, 0);
       assert.equal(state.connected.isConnected, true);
+      assert.equal(state.connected.securityType, '-', 'Must not guess WPA2 / WPA3 without scan match');
       assert.equal(state.connected.ipv4Address, '192.168.1.10');
       assert.equal(state.connected.dnsServers, '192.168.1.1');
       assert.equal(state.connected.ipv6Address, 'fe80::1');
       assert.equal(state.connected.channel, 36);
       assert.equal(state.connected.bandwidthMhz, 80);
 
-      // Permission granted -> scans, filters invalid freq, sorts by RSSI, matches securityType
+      // Permission granted -> scans, filters invalid freq & -127 RSSI, sorts by RSSI, matches securityType
       state = await collector.collect(state, true);
       assert.equal(mocks.wifi.scanCalls, 1);
       assert.equal(state.scanResults.length, 2);
@@ -660,20 +680,46 @@ try {
       assert.equal(state.scanResults[1].ssid, 'WeakAP');
       assert.equal(state.connected.securityType, 'WPA3-SAE');
 
+      // WifiStandard=7 is 802.11AD (WiGig), NOT Wi-Fi 7!
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, wifiStandard: 7 };
+      const adState = await collector.collect(state, false);
+      assert.equal(adState.connected.wifiStandard, 0);
+      assert.equal(adState.connected.wifiStandardName, '802.11AD (WiGig)');
+
+      // When matched scan AP has Wi-Fi 7 category (4) and linked.wifiStandard=0, upgrade to Wi-Fi 7
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, wifiStandard: 0 };
+      mocks.wifi.scanList = [
+        { ssid: 'Home-5G', bssid: 'AA:BB:CC:DD:EE:01', rssi: -52, frequency: 5180, channelWidth: 3, supportedWifiCategory: 4, securityType: 4, capabilities: '' }
+      ];
+      const w7State = await collector.collect(state, true);
+      assert.equal(w7State.connected.wifiStandard, 7);
+      assert.equal(w7State.connected.wifiStandardName, '802.11BE (Wi-Fi 7)');
+
       // Cap history at 32
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, wifiStandard: 6 };
       for (let i = 0; i < 36; i++) {
         state = await collector.collect(state, true);
       }
       assert.equal(state.history.length, 32);
 
+      // Switching BSSID resets history to just the new AP sample
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, bssid: 'ff:ee:dd:cc:bb:aa', rssi: -60 };
+      const switched = await collector.collect(state, false);
+      assert.equal(switched.history.length, 1, 'BSSID change must clear old router RSSI history');
+
       // Invalid RSSI sentinel (-127) must sanitize to null and NOT append to history
       const prevHistLen = state.history.length;
-      state.history = [{ timestampMs: 1, value: -55 }];
-      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, rssi: -127 };
+      state.history = [{ timestampMs: 1, rssi: -55 }];
+      mocks.wifi.linkedInfo = { ...mocks.wifi.linkedInfo, bssid: 'aa:bb:cc:dd:ee:01', rssi: -127 };
       state = await collector.collect(state, false);
       assert.equal(state.connected.rssi, null, 'RSSI -127 sentinel must sanitize to null');
       assert.equal(state.history.length, 1, 'Invalid RSSI must not pollute trend history');
       assert.ok(prevHistLen === 32);
+
+      // Disconnecting clears stale history
+      mocks.wifi.connected = false;
+      const offState = await collector.collect(state, false);
+      assert.equal(offState.history.length, 0, 'Disconnected WiFi must clear stale history');
     });
 
     await test('LocationGnssCollector: idempotent start/stop, satellite bitmasks & NMEA cap/clear', async () => {
@@ -702,12 +748,13 @@ try {
       mocks.loc.listeners.locationChange[0](mocks.loc.lastLoc);
 
       // Satellite bitmasks: 0b0111 = ephemeris(1) + almanac(2) + usedInFix(4), 0b0010 = almanac only
+      // Strong cn0 (38) WITHOUT bit 4 MUST have usedInFix=false (never fabricated!)
       mocks.loc.listeners.satelliteStatusChange[0]({
         satellitesNumber: 3,
         satelliteIds: [210, 5, 195],
-        carrierToNoiseDensitys: [24, 38, 18],
-        altitudes: [30, 60, 45],
-        azimuths: [100, 200, 50],
+        carrierToNoiseDensitys: [24, 38, 38],
+        altitudes: [120, 60, Number.NaN],
+        azimuths: [100, 200, -10],
         carrierFrequencies: [1561098000, 1575420000, 0],
         satelliteConstellation: [5, 1, 4], // BDS, GPS, QZSS
         satelliteAdditionalInfo: [0b0010, 0b0111, 0b0000]
@@ -719,9 +766,13 @@ try {
       assert.equal(latest.satellites[0].hasEphemeris, true);
       assert.equal(latest.satellites[0].hasAlmanac, true);
       assert.equal(latest.satellites[1].constellation, GnssConstellation.BEIDOU);
+      assert.equal(latest.satellites[1].elevationDeg, 90, 'Elevation must clamp to [-90, 90]');
       assert.equal(latest.satellites[1].hasAlmanac, true);
       assert.equal(latest.satellites[1].hasEphemeris, false);
       assert.equal(latest.satellites[1].usedInFix, false);
+      assert.equal(latest.satellites[2].usedInFix, false, 'High cn0 without usedInFix bit must NOT fabricate usedInFix=true');
+      assert.equal(latest.satellites[2].elevationDeg, 0);
+      assert.equal(latest.satellites[2].azimuthDeg, 350);
       assert.equal(latest.satellites[2].carrierFrequencyMhz, null);
 
       // NMEA blank trim, cap at 120, and clearNmea keeps satellites/fix
@@ -758,13 +809,27 @@ try {
       assert.equal(dev.battery.health, '良好');
       assert.equal(dev.system.sdkApiVersion, 26);
 
-      // SOC clamping (>100 -> 100, <0 -> 0, NaN -> 0)
+      // SOC clamping (>100 -> 100, <0 -> 0, NaN -> 0) & NaN display/storage/battery/sdk guards
       mocks.dev.battery.batterySOC = 120;
       assert.equal(collector.collect('/data/files').battery.levelPercent, 100);
       mocks.dev.battery.batterySOC = -5;
       assert.equal(collector.collect('/data/files').battery.levelPercent, 0);
       mocks.dev.battery.batterySOC = Number.NaN;
-      assert.equal(collector.collect('/data/files').battery.levelPercent, 0);
+      mocks.dev.battery.voltage = -1;
+      mocks.dev.battery.batteryTemperature = Number.NaN;
+      mocks.dev.battery.nowCurrent = Number.NaN;
+      mocks.dev.display = { width: 0, height: 0, densityDPI: 0, xDPI: 0, yDPI: 0, refreshRate: 0 };
+      mocks.dev.totalBytes = Number.NaN;
+      mocks.dev.deviceInfo.sdkApiVersion = Number.NaN;
+      const sanitized = collector.collect('/data/files');
+      assert.equal(sanitized.battery.levelPercent, 0);
+      assert.equal(sanitized.battery.voltageVolts, 0);
+      assert.equal(sanitized.battery.temperatureCelsius, 0);
+      assert.equal(sanitized.battery.nowCurrentMa, '-');
+      assert.equal(sanitized.hardware.screenResolution, '-');
+      assert.equal(sanitized.hardware.maxRefreshRateHz, '-');
+      assert.equal(sanitized.hardware.storageTotalGb, 0);
+      assert.equal(sanitized.system.sdkApiVersion, 0);
       mocks.dev.battery.batterySOC = 78;
 
       // mV normalization & empty filesDir
@@ -901,11 +966,14 @@ try {
       const manyPts = Array.from({ length: 35 }, (_, i) => -110 + (i % 25));
       ops = await runCanvasDraw('entry/src/main/ets/components/SignalTrendCanvas.ets', { values: manyPts, darkMode: false }, 320, 140);
       assert.ok(ops.includes('bezierCurveTo'));
+      ops = await runCanvasDraw('entry/src/main/ets/components/SignalTrendCanvas.ets', { values: [Number.NaN, -88, Number.POSITIVE_INFINITY, -92], darkMode: false }, 320, 140);
+      assert.ok(ops.includes('bezierCurveTo'));
 
       // WifiChannelCanvas
       const aps = [
         { ssid: 'Alpha', bssid: '11:22:33:44:55:01', rssi: -48, frequencyMhz: 2412, channel: 1, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
         { ssid: 'Alpha', bssid: '11:22:33:44:55:02', rssi: -55, frequencyMhz: 2412, channel: 1, bandwidthMhz: 40, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
+        { ssid: 'NanRssi', bssid: '11:22:33:44:55:03', rssi: Number.NaN, frequencyMhz: 2437, channel: 6, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
         { ssid: 'Beta-5G-LongNetworkName', bssid: 'aa:bb:cc:dd:ee:01', rssi: -62, frequencyMhz: 5180, channel: 36, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
         { ssid: '', bssid: 'aa:bb:cc:dd:ee:02', rssi: -71, frequencyMhz: 6115, channel: 33, bandwidthMhz: 160, wifiStandard: 7, band: WifiBandFilter.BAND_6G, securityLabel: 'WPA3' }
       ];
@@ -1058,6 +1126,7 @@ ${body}
       // Mid-flight withdrawal discards async snapshot instead of writing post-withdrawal data
       let releaseSlots;
       t.collectSlots = () => new Promise((res) => { releaseSlots = res; });
+      const prevWithdrawStops = t.locStopCalls;
       const pendingSample = app.sampleAllOnce();
       app.showSettingsSheet = true;
       app.showNmeaSheet = true;
@@ -1070,7 +1139,7 @@ ${body}
       assert.equal(app.showNmeaSheet, false);
       assert.equal(app.showMetricGuide, false);
       assert.equal(app.showPrivacyDialog, true);
-      assert.equal(t.locStopCalls, 1);
+      assert.equal(t.locStopCalls, prevWithdrawStops + 1, 'withdrawPrivacyConsentAndExit must stop locationCollector');
       assert.equal(t.terminated, 1);
       assert.equal(storageMap.get('pref_privacyAccepted'), false);
       assert.equal(app.simSlots[0].carrierName, 'Synced', 'Post-withdrawal async result must be discarded');
@@ -1090,6 +1159,13 @@ ${body}
       await app.requestLocationPermission();
       assert.equal(app.hasLocationPermission, true);
       assert.ok(t.locStartCalls >= 1);
+
+      // Revoking location permission in System Settings must stop locationCollector immediately
+      const prevStops = t.locStopCalls;
+      t.atManager.checkAccessTokenSync = () => -1;
+      app.checkLocationPermission();
+      assert.equal(app.hasLocationPermission, false);
+      assert.equal(t.locStopCalls, prevStops + 1, 'Revoked permission must call locationCollector.stop()');
 
       // Cleanup polling timer
       app.stopPollingTimer();
@@ -1173,8 +1249,11 @@ ${body}
       const cellSrc = read('entry/src/main/ets/components/CellularView.ets');
       const wifiSrc = read('entry/src/main/ets/components/WifiView.ets');
       const locSrc = read('entry/src/main/ets/components/LocationView.ets');
+      const devSrc = read('entry/src/main/ets/components/DeviceView.ets');
       const skySrc = read('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets');
       const chSrc = read('entry/src/main/ets/components/WifiChannelCanvas.ets');
+      const trendSrc = read('entry/src/main/ets/components/SignalTrendCanvas.ets');
+      const privacyHtml = read('docs/privacy_policy.html');
       const guideSrc = read('docs/RELEASE_AND_APPGALLERY_GUIDE.md');
       const appJson = fs.readFileSync(path.join(REPO_ROOT, 'AppScope/app.json5'), 'utf8');
 
@@ -1191,9 +1270,26 @@ ${body}
       assert.ok(indexSrc.includes('theme_${mode}_${this.themeMode === mode}_${this.settings.darkMode}'));
       assert.ok(indexSrc.includes('entry.sentence.slice(-6)}_${this.settings.darkMode}'));
 
-      // SettingsSheetBuilder wraps both pill rows
+      // FlexWrap on SettingsSheetBuilder, WifiView band/action chips, and LocationView satellite filters
       const settingsSrc = indexSrc.slice(indexSrc.indexOf('SettingsSheetBuilder()'), indexSrc.indexOf('NmeaSheetBuilder()'));
       assert.equal((settingsSrc.match(/Flex\(\{ wrap: FlexWrap\.Wrap \}\)/g) || []).length, 2);
+      assert.equal((wifiSrc.match(/Flex\(\{ wrap: FlexWrap\.Wrap \}\)/g) || []).length, 2);
+      assert.equal((locSrc.match(/Flex\(\{ wrap: FlexWrap\.Wrap \}\)/g) || []).length, 2);
+
+      // SignalTrendCanvas dynamic refreshIntervalSec & wiring
+      assert.ok(trendSrc.includes('refreshIntervalSec: number = 2'));
+      assert.ok(trendSrc.includes('Number.isFinite(this.values[i])'));
+      assert.ok(cellSrc.includes('refreshIntervalSec: this.refreshIntervalSec'));
+      assert.ok(wifiSrc.includes('refreshIntervalSec: this.refreshIntervalSec'));
+      assert.ok(indexSrc.includes('refreshIntervalSec: this.settings.refreshIntervalSec'));
+
+      // DeviceView unavailable/health/SDK version guards
+      assert.ok(devSrc.includes("if (this.device.battery.status === '-') return this.palette().textMuted"));
+      assert.ok(devSrc.includes("this.device.system.sdkApiVersion > 0 ? `${this.device.system.sdkApiVersion}` : '-'"));
+      assert.ok(devSrc.includes("this.device.battery.status === '-' ? '待采集'"));
+
+      // CellularView avoids '- · CA'
+      assert.ok(cellSrc.includes(": 'CA')"));
 
       // Zero fixed .height(38|40|42|44|46) directly on Button(...) calls
       for (const rel of [
@@ -1209,13 +1305,19 @@ ${body}
         }
       }
 
-      // Dark-mode skyplot contrast & responsive aspectRatio(1)
+      // Dark-mode skyplot contrast, NaN guard & responsive aspectRatio(1)
       assert.ok(skySrc.includes("this.darkMode ? '#0B1517' : '#FFFFFF'"));
+      assert.ok(skySrc.includes('Number.isFinite(sat.elevationDeg)'));
       assert.ok(skySrc.includes('.aspectRatio(1)'));
 
       // WifiChannelCanvas uses FreshTheme.channelColors rather than static CHANNEL_CURVE_COLORS
       assert.ok(!chSrc.includes('CHANNEL_CURVE_COLORS'));
       assert.ok(chSrc.includes('FreshTheme.channelColors(this.darkMode)'));
+      assert.ok(chSrc.includes('Number.isFinite(ap.rssi)'));
+
+      // Privacy HTML supports dark mode and clickable issues link
+      assert.ok(privacyHtml.includes('prefers-color-scheme: dark'));
+      assert.ok(privacyHtml.includes('<a href="https://github.com/antigeneeal394/SignalDetection/issues"'));
 
       // Release guide sync matches AppScope/app.json5 versionCode
       const vcMatch = appJson.match(/"versionCode"\s*:\s*(\d+)/);

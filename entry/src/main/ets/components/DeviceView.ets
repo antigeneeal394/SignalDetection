@@ -19,14 +19,23 @@ export struct DeviceView {
   }
 
   private batteryBadgeFg(): string {
+    if (this.device.battery.status === '-') return this.palette().textMuted;
     if (this.device.battery.levelPercent <= 20) return this.palette().poor;
     if (this.device.battery.status === '充电中' || this.device.battery.status === '已充满') return this.palette().excellent;
     return this.palette().primary;
   }
 
   private batteryBadgeBg(): string {
+    if (this.device.battery.status === '-') return this.palette().subtleTile;
     if (this.device.battery.levelPercent <= 20) return this.palette().poorBg;
     return this.palette().excellentBg;
+  }
+
+  private batteryHealthColor(): string {
+    const h: string = this.device.battery.health;
+    if (h === '良好') return this.palette().excellent;
+    if (h === '-' || h === '未知') return this.palette().textMuted;
+    return this.palette().poor;
   }
 
   build() {
@@ -149,7 +158,7 @@ export struct DeviceView {
           Row({ space: 8 }) {
             FreshSectionTitle({ title: '电池', subtitle: '', darkMode: this.darkMode })
               .layoutWeight(1)
-            Text(`${this.device.battery.levelPercent.toFixed(0)}% · ${this.device.battery.status}`)
+            Text(this.device.battery.status === '-' ? '待采集' : `${this.device.battery.levelPercent.toFixed(0)}% · ${this.device.battery.status}`)
               .fontSize(11.5)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.batteryBadgeFg())
@@ -191,7 +200,7 @@ export struct DeviceView {
               label: '健康',
               val: this.device.battery.health,
               showDivider: true,
-              highlightColor: this.device.battery.health === '良好' ? this.palette().excellent : this.palette().fair,
+              highlightColor: this.batteryHealthColor(),
               darkMode: this.darkMode
             })
             FreshKvRow({ label: '电源', val: this.device.battery.powerSource, darkMode: this.darkMode })
@@ -227,8 +236,8 @@ export struct DeviceView {
           Column() {
             FreshKvRow({ label: '发行系统', val: this.device.system.distributionOSName, darkMode: this.darkMode })
             FreshKvRow({ label: '发行版本', val: this.device.system.distributionOSVersion, darkMode: this.darkMode })
-            FreshKvRow({ label: 'SDK API 版本', val: `${this.device.system.sdkApiVersion}`, darkMode: this.darkMode })
-            FreshKvRow({ label: '首个 API 版本', val: `${this.device.system.firstApiVersion}`, darkMode: this.darkMode })
+            FreshKvRow({ label: 'SDK API 版本', val: this.device.system.sdkApiVersion > 0 ? `${this.device.system.sdkApiVersion}` : '-', darkMode: this.darkMode })
+            FreshKvRow({ label: '首个 API 版本', val: this.device.system.firstApiVersion > 0 ? `${this.device.system.firstApiVersion}` : '-', darkMode: this.darkMode })
             FreshKvRow({ label: '完整系统名', val: this.device.system.osFullName, darkMode: this.darkMode })
             FreshKvRow({ label: '发布类型', val: this.device.system.osReleaseType, darkMode: this.darkMode })
             FreshKvRow({ label: '安全补丁', val: this.device.system.securityPatchTag, darkMode: this.darkMode })

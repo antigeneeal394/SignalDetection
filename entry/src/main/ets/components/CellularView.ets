@@ -62,6 +62,7 @@ export struct CellularView {
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
+  @Prop refreshIntervalSec: number = 2;
 
   onSelectSlot: (idx: number) => void = () => {};
   onSelectMetric: (metric: CellularMetricType) => void = () => {};
@@ -126,10 +127,10 @@ export struct CellularView {
     if (this.darkMode) {
       return this.palette().primary;
     }
-    if (tag === '移动') return '#0284C7';
-    if (tag === '联通') return '#E11D48';
-    if (tag === '电信') return '#2563EB';
-    if (tag === '广电') return '#059669';
+    if (tag === '移动') return '#0369A1';
+    if (tag === '联通') return '#BE123C';
+    if (tag === '电信') return '#1D4ED8';
+    if (tag === '广电') return '#047857';
     return this.palette().primary;
   }
 
@@ -370,7 +371,9 @@ export struct CellularView {
             FreshMetricTile({
               label: '组网 / CA',
               value: this.currentSlot().servingCell.isCaActive
-                ? `${this.currentSlot().servingCell.nsaStatus} · CA`
+                ? (this.currentSlot().servingCell.nsaStatus !== '-'
+                  ? `${this.currentSlot().servingCell.nsaStatus} · CA`
+                  : 'CA')
                 : this.currentSlot().servingCell.nsaStatus,
               darkMode: this.darkMode
             }).layoutWeight(1)
@@ -397,7 +400,11 @@ export struct CellularView {
         // Signal Trend Chart Card
         Column({ space: 12 }) {
           Row({ space: 8 }) {
-            FreshSectionTitle({ title: '信号强度', subtitle: '点击下方指标卡片切换 60 秒实时曲线', darkMode: this.darkMode })
+            FreshSectionTitle({
+              title: '信号强度',
+              subtitle: `点击下方指标卡片切换最近 ${this.refreshIntervalSec * 30} 秒曲线`,
+              darkMode: this.darkMode
+            })
               .layoutWeight(1)
             Row() {
               Text('指标说明')
@@ -465,7 +472,8 @@ export struct CellularView {
             gridLevels: this.selectedMetric === CellularMetricType.RSRP ? [-65, -90, -115] : (this.selectedMetric === CellularMetricType.RSRQ ? [-5, -12, -19] : [25, 10, -5]),
             unit: this.selectedMetric === CellularMetricType.RSRP ? 'dBm' : 'dB',
             accentColor: this.selectedMetric === CellularMetricType.RSRP ? this.palette().primary : (this.selectedMetric === CellularMetricType.RSRQ ? this.palette().secondary : this.palette().excellent),
-            darkMode: this.darkMode
+            darkMode: this.darkMode,
+            refreshIntervalSec: this.refreshIntervalSec
           })
         }
         .width('100%')

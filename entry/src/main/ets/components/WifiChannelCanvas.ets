@@ -32,13 +32,14 @@ export struct WifiChannelCanvas {
   }
 
   private getFilteredAps(): WifiAccessPoint[] {
-    if (this.bandFilter === WifiBandFilter.ALL) {
-      return this.accessPoints;
-    }
     const list: WifiAccessPoint[] = [];
     for (let i = 0; i < this.accessPoints.length; i++) {
-      if (this.accessPoints[i].band === this.bandFilter) {
-        list.push(this.accessPoints[i]);
+      const ap: WifiAccessPoint = this.accessPoints[i];
+      if (!Number.isFinite(ap.rssi) || !Number.isFinite(ap.channel)) {
+        continue;
+      }
+      if (this.bandFilter === WifiBandFilter.ALL || ap.band === this.bandFilter) {
+        list.push(ap);
       }
     }
     return list;
@@ -49,7 +50,7 @@ export struct WifiChannelCanvas {
     for (let i = 0; i < str.length; i++) {
       h = ((h << 5) - h + str.charCodeAt(i)) | 0;
     }
-    return Math.abs(h);
+    return h >>> 0;
   }
 
   private buildAxisChannels(filtered: WifiAccessPoint[]): number[] {

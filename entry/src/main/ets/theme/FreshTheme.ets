@@ -32,21 +32,21 @@ export const LIGHT_PALETTE: FreshPalette = {
   subtleTile: '#F6FAFA',
   border: '#DCEBE8',
   divider: '#EAF2F0',
-  primary: '#0D9488',
+  primary: '#0B7A70',
   primarySoft: '#EAF8F6',
   onPrimary: '#FFFFFF',
-  secondary: '#0284C7',
+  secondary: '#0369A1',
   secondarySoft: '#E0F2FE',
   textPrimary: '#0F292A',
-  textSecondary: '#4C6A6D',
-  textMuted: '#7D9A9C',
-  excellent: '#059669',
+  textSecondary: '#415E61',
+  textMuted: '#527073',
+  excellent: '#047857',
   excellentBg: '#ECFDF5',
-  good: '#0D9488',
+  good: '#0B7A70',
   goodBg: '#F0FDFA',
-  fair: '#D97706',
+  fair: '#B45309',
   fairBg: '#FFFBEB',
-  poor: '#E11D48',
+  poor: '#BE123C',
   poorBg: '#FFF1F2'
 };
 
@@ -64,7 +64,7 @@ export const DARK_PALETTE: FreshPalette = {
   secondarySoft: '#0F2E42',
   textPrimary: '#EAF6F5',
   textSecondary: '#97B5B8',
-  textMuted: '#668487',
+  textMuted: '#7E9EA1',
   excellent: '#34D399',
   excellentBg: '#0E2F26',
   good: '#2DD4BF',
@@ -139,15 +139,15 @@ export class FreshTheme {
   static constellationColor(palette: FreshPalette, c: GnssConstellation): string {
     switch (c) {
       case GnssConstellation.GPS:
-        return palette.isDark ? '#38BDF8' : '#0284C7';
+        return palette.isDark ? '#38BDF8' : '#0369A1';
       case GnssConstellation.BEIDOU:
-        return palette.isDark ? '#FB7185' : '#E11D48';
+        return palette.isDark ? '#FB7185' : '#BE123C';
       case GnssConstellation.GLONASS:
-        return palette.isDark ? '#A78BFA' : '#7C3AED';
+        return palette.isDark ? '#A78BFA' : '#6D28D9';
       case GnssConstellation.GALILEO:
-        return palette.isDark ? '#2DD4BF' : '#0D9488';
+        return palette.isDark ? '#2DD4BF' : '#0B7A70';
       case GnssConstellation.QZSS:
-        return palette.isDark ? '#FBBF24' : '#D97706';
+        return palette.isDark ? '#FBBF24' : '#B45309';
       default:
         return palette.textMuted;
     }

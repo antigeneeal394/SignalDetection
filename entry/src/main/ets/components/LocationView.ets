@@ -317,10 +317,14 @@ export struct LocationView {
 
         // Satellite Detail List Card
         Column({ space: 10 }) {
-          Row({ space: 8 }) {
-            FreshSectionTitle({ title: '卫星列表', subtitle: '', darkMode: this.darkMode })
-              .layoutWeight(1)
-            Row({ space: 6 }) {
+          Column({ space: 8 }) {
+            Row({ space: 8 }) {
+              FreshSectionTitle({ title: '卫星列表', subtitle: '', darkMode: this.darkMode })
+                .layoutWeight(1)
+            }
+            .width('100%')
+
+            Flex({ wrap: FlexWrap.Wrap }) {
               Row() {
                 Text('全部')
                   .fontSize(11.5)
@@ -332,6 +336,7 @@ export struct LocationView {
               .justifyContent(FlexAlign.Center)
               .alignItems(VerticalAlign.Center)
               .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+              .margin({ right: 6, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(!this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
               .onClick(() => {
@@ -348,15 +353,17 @@ export struct LocationView {
               .justifyContent(FlexAlign.Center)
               .alignItems(VerticalAlign.Center)
               .padding({ left: 12, right: 12, top: 4, bottom: 4 })
+              .margin({ right: 6, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
               .onClick(() => {
                 this.onToggleUsedOnly(true);
               })
             }
+            .width('100%')
           }
+          .alignItems(HorizontalAlign.Start)
           .width('100%')
-          .alignItems(VerticalAlign.Center)
 
           if (this.displayedSatellites().length === 0) {
             Text('室外开阔环境下可更快捕获多星座卫星信号')

@@ -99,6 +99,9 @@ export struct SatelliteSkyPlotCanvas {
 
     for (let i = 0; i < this.satellites.length; i++) {
       const sat: SatelliteInfo = this.satellites[i];
+      if (!Number.isFinite(sat.elevationDeg) || !Number.isFinite(sat.azimuthDeg)) {
+        continue;
+      }
       const elev: number = Math.max(0, Math.min(90, sat.elevationDeg));
       const r: number = maxR * ((90 - elev) / 90);
       const azRad: number = ((sat.azimuthDeg - 90) * Math.PI) / 180;

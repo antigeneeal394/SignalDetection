@@ -85,6 +85,7 @@ export struct WifiView {
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
+  @Prop refreshIntervalSec: number = 2;
 
   onSelectBand: (band: WifiBandFilter) => void = () => {};
   onSelectListMode: (mode: WifiListMode) => void = () => {};
@@ -335,7 +336,8 @@ export struct WifiView {
               gridLevels: [-40, -65, -90],
               unit: 'dBm',
               accentColor: this.palette().secondary,
-              darkMode: this.darkMode
+              darkMode: this.darkMode,
+              refreshIntervalSec: this.refreshIntervalSec
             })
           }
         }
@@ -347,24 +349,32 @@ export struct WifiView {
 
         // Channel Spectrum Card
         Column({ space: 10 }) {
-          Row({ space: 8 }) {
-            FreshSectionTitle({ title: '信道分析', subtitle: '', darkMode: this.darkMode })
-              .layoutWeight(1)
-            Row({ space: 5 }) {
+          Column({ space: 8 }) {
+            Row({ space: 8 }) {
+              FreshSectionTitle({ title: '信道分析', subtitle: '', darkMode: this.darkMode })
+                .layoutWeight(1)
+            }
+            .width('100%')
+
+            Flex({ wrap: FlexWrap.Wrap }) {
               ForEach(this.bandOptions(), (b: WifiBandFilter) => {
-                FreshPillChip({
-                  text: this.bandLabel(b),
-                  selected: this.bandFilter === b,
-                  darkMode: this.darkMode,
-                  onTap: () => {
-                    this.onSelectBand(b);
-                  }
-                })
+                Row() {
+                  FreshPillChip({
+                    text: this.bandLabel(b),
+                    selected: this.bandFilter === b,
+                    darkMode: this.darkMode,
+                    onTap: () => {
+                      this.onSelectBand(b);
+                    }
+                  })
+                }
+                .margin({ right: 6, bottom: 4 })
               }, (b: WifiBandFilter) => `band_${b}_${this.bandFilter === b}_${this.darkMode}`)
             }
+            .width('100%')
           }
+          .alignItems(HorizontalAlign.Start)
           .width('100%')
-          .alignItems(VerticalAlign.Center)
 
           WifiChannelCanvas({
             accessPoints: this.wifi.scanResults,
@@ -391,14 +401,18 @@ export struct WifiView {
 
         // Hotspot List Card (MAC / AP mode toggle)
         Column({ space: 10 }) {
-          Row({ space: 8 }) {
-            FreshSectionTitle({
-              title: '热点列表',
-              subtitle: `共扫描到 ${this.wifi.scanResults.length} 个热点`,
-              darkMode: this.darkMode
-            })
-              .layoutWeight(1)
-            Row({ space: 5 }) {
+          Column({ space: 8 }) {
+            Row({ space: 8 }) {
+              FreshSectionTitle({
+                title: '热点列表',
+                subtitle: `共扫描到 ${this.wifi.scanResults.length} 个热点`,
+                darkMode: this.darkMode
+              })
+                .layoutWeight(1)
+            }
+            .width('100%')
+
+            Flex({ wrap: FlexWrap.Wrap }) {
               Row() {
                 Text('刷新')
                   .fontSize(11.5)
@@ -410,32 +424,41 @@ export struct WifiView {
               .justifyContent(FlexAlign.Center)
               .alignItems(VerticalAlign.Center)
               .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+              .margin({ right: 6, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(this.palette().primarySoft)
               .onClick(() => {
                 this.onRefreshScan();
               })
 
-              FreshPillChip({
-                text: 'MAC',
-                selected: this.listMode === WifiListMode.MAC,
-                darkMode: this.darkMode,
-                onTap: () => {
-                  this.onSelectListMode(WifiListMode.MAC);
-                }
-              })
-              FreshPillChip({
-                text: 'AP',
-                selected: this.listMode === WifiListMode.AP,
-                darkMode: this.darkMode,
-                onTap: () => {
-                  this.onSelectListMode(WifiListMode.AP);
-                }
-              })
+              Row() {
+                FreshPillChip({
+                  text: 'MAC',
+                  selected: this.listMode === WifiListMode.MAC,
+                  darkMode: this.darkMode,
+                  onTap: () => {
+                    this.onSelectListMode(WifiListMode.MAC);
+                  }
+                })
+              }
+              .margin({ right: 6, bottom: 4 })
+
+              Row() {
+                FreshPillChip({
+                  text: 'AP',
+                  selected: this.listMode === WifiListMode.AP,
+                  darkMode: this.darkMode,
+                  onTap: () => {
+                    this.onSelectListMode(WifiListMode.AP);
+                  }
+                })
+              }
+              .margin({ right: 6, bottom: 4 })
             }
+            .width('100%')
           }
+          .alignItems(HorizontalAlign.Start)
           .width('100%')
-          .alignItems(VerticalAlign.Center)
 
           if (this.wifi.scanResults.length === 0) {
             Text('暂未发现周边 WiFi 热点，请检查 WiFi 与位置权限后点击「刷新」')

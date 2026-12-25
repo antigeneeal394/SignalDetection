@@ -31,33 +31,35 @@ export class WifiCollector {
     }
   }
 
-  private static mapWifiStandardInt(stdEnum: number, freqMhz: number): number {
+  private static mapWifiStandardEnum(stdEnum: number): number {
     switch (stdEnum) {
       case 4:
-        return 4; // 802.11n
+        return 4; // 802.11n (Wi-Fi 4)
       case 5:
-        return 5; // 802.11ac
+        return 5; // 802.11ac (Wi-Fi 5)
       case 6:
-        return 6; // 802.11ax
-      case 7:
-        return 7; // 802.11be / ad
+        return 6; // 802.11ax (Wi-Fi 6)
       default:
-        if (freqMhz >= 5925) return 6;
-        if (freqMhz >= 4900) return 5;
-        return 4;
+        return 0; // 11a/b/g/ad or unknown (do NOT map 7=11ad to Wi-Fi 7!)
     }
   }
 
-  private static mapStandardName(stdInt: number): string {
-    switch (stdInt) {
-      case 7:
-        return '802.11BE (Wi-Fi 7)';
-      case 6:
-        return '802.11AX (Wi-Fi 6)';
-      case 5:
-        return '802.11AC (Wi-Fi 5)';
+  private static mapWifiStandardEnumName(stdEnum: number): string {
+    switch (stdEnum) {
+      case 1:
+        return '802.11A';
+      case 2:
+        return '802.11B';
+      case 3:
+        return '802.11G';
       case 4:
         return '802.11N (Wi-Fi 4)';
+      case 5:
+        return '802.11AC (Wi-Fi 5)';
+      case 6:
+        return '802.11AX (Wi-Fi 6)';
+      case 7:
+        return '802.11AD (WiGig)';
       default:
         return '802.11';
     }
@@ -120,11 +122,15 @@ export class WifiCollector {
     const scanList: WifiAccessPoint[] = this.collectScanResults(wifiEnabled, canScanNearby);
     const connected: ConnectedWifiInfo = await this.collectConnectedInfo(wifiEnabled, scanList);
 
-    let nextHistory: WifiRssiSample[] = previous.history.slice();
-    if (connected.isConnected && connected.rssi !== null) {
-      nextHistory.push({ timestampMs: now, rssi: connected.rssi });
-      if (nextHistory.length > 32) {
-        nextHistory = nextHistory.slice(nextHistory.length - 32);
+    let nextHistory: WifiRssiSample[] = [];
+    if (connected.isConnected) {
+      const sameAp: boolean = previous.connected.isConnected && previous.connected.bssid === connected.bssid;
+      nextHistory = sameAp ? previous.history.slice() : [];
+      if (connected.rssi !== null) {
+        nextHistory.push({ timestampMs: now, rssi: connected.rssi });
+        if (nextHistory.length > 32) {
+          nextHistory = nextHistory.slice(nextHistory.length - 32);
+        }
       }
     }
 
@@ -146,6 +152,10 @@ export class WifiCollector {
       for (let i = 0; i < rawList.length; i++) {
         const item: wifiManager.WifiScanInfo = rawList[i];
         const freq: number = item.frequency;
+        const rssi: number = item.rssi;
+        if (!Number.isFinite(freq) || !Number.isFinite(rssi) || rssi <= -127 || rssi >= 0) {
+          continue;
+        }
         const ch: number | null = SignalConverters.wifiFrequencyToChannel(freq);
         if (ch === null) {
           continue;
@@ -156,7 +166,7 @@ export class WifiCollector {
         mapped.push({
           ssid: item.ssid ?? '',
           bssid: item.bssid && item.bssid.length > 0 ? item.bssid : '-',
-          rssi: item.rssi,
+          rssi: rssi,
           frequencyMhz: freq,
           channel: ch,
           bandwidthMhz: bwMhz,
@@ -202,10 +212,12 @@ export class WifiCollector {
 
     try {
       const linked: wifiManager.WifiLinkedInfo = await wifiManager.getLinkedInfo();
-      const freq: number | null = linked.frequency > 0 ? linked.frequency : null;
+      const freq: number | null = Number.isFinite(linked.frequency) && linked.frequency > 0 ? linked.frequency : null;
       const ch: number | null = SignalConverters.wifiFrequencyToChannel(freq);
       const bwMhz: number = WifiCollector.mapChannelWidthMhz(Number(linked.channelWidth));
-      const stdInt: number = WifiCollector.mapWifiStandardInt(Number(linked.wifiStandard), freq ?? 2412);
+      const rawStdEnum: number = Number(linked.wifiStandard);
+      let stdInt: number = WifiCollector.mapWifiStandardEnum(rawStdEnum);
+      let stdName: string = WifiCollector.mapWifiStandardEnumName(rawStdEnum);
 
       let ipv4: string = SignalConverters.intToIpv4(linked.ipAddress);
       let gateway: string = '-';
@@ -215,7 +227,7 @@ export class WifiCollector {
 
       try {
         const ipInfo: wifiManager.IpInfo = wifiManager.getIpInfo();
-        if (ipInfo.ipAddress !== 0) {
+        if (Number.isFinite(ipInfo.ipAddress) && ipInfo.ipAddress !== 0) {
           ipv4 = SignalConverters.intToIpv4(ipInfo.ipAddress);
         }
         gateway = SignalConverters.intToIpv4(ipInfo.gateway);
@@ -241,26 +253,35 @@ export class WifiCollector {
         ipv6 = '-';
       }
 
-      let matchedSecurity: string = 'WPA2 / WPA3';
+      let matchedSecurity: string = '-';
       for (let i = 0; i < aps.length; i++) {
         if (linked.bssid && aps[i].bssid.toLowerCase() === linked.bssid.toLowerCase()) {
           matchedSecurity = aps[i].securityLabel;
+          if (aps[i].wifiStandard === 7 && stdInt === 0) {
+            stdInt = 7;
+            stdName = '802.11BE (Wi-Fi 7)';
+          }
           break;
         }
       }
 
-      const validRssi: number | null = linked.rssi < 0 && linked.rssi > -127 ? linked.rssi : null;
+      const validRssi: number | null = Number.isFinite(linked.rssi) && linked.rssi < 0 && linked.rssi > -127
+        ? linked.rssi
+        : null;
+      const validLinkSpeed: number | null = Number.isFinite(linked.linkSpeed) && linked.linkSpeed > 0
+        ? linked.linkSpeed
+        : null;
       return {
         isConnected: true,
         ssid: linked.ssid && linked.ssid.length > 0 ? linked.ssid : '已连接 WiFi',
         bssid: linked.bssid && linked.bssid.length > 0 ? linked.bssid : '-',
         rssi: validRssi,
-        linkSpeedMbps: linked.linkSpeed > 0 ? linked.linkSpeed : null,
+        linkSpeedMbps: validLinkSpeed,
         frequencyMhz: freq,
         channel: ch,
         bandwidthMhz: bwMhz,
         wifiStandard: stdInt,
-        wifiStandardName: WifiCollector.mapStandardName(stdInt),
+        wifiStandardName: stdName,
         securityType: matchedSecurity,
         deviceName: brand,
         ipv4Address: ipv4,

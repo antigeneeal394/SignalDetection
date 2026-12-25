@@ -14,10 +14,16 @@ export struct SignalTrendCanvas {
   @Prop @Watch('onRedrawNeeded') unit: string = 'dBm';
   @Prop @Watch('onRedrawNeeded') accentColor: string = '#0D9488';
   @Prop @Watch('onRedrawNeeded') darkMode: boolean = false;
+  @Prop @Watch('onRedrawNeeded') refreshIntervalSec: number = 2;
 
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private isReady: boolean = false;
+
+  private timeSpanSec(): number {
+    const sec: number = Number.isFinite(this.refreshIntervalSec) ? Math.max(1, Math.min(10, this.refreshIntervalSec)) : 2;
+    return Math.round(30 * sec);
+  }
 
   onRedrawNeeded(): void {
     if (this.isReady) {
@@ -55,6 +61,9 @@ export struct SignalTrendCanvas {
     this.ctx.textBaseline = 'middle';
     for (let i = 0; i < this.gridLevels.length; i++) {
       const lvl: number = this.gridLevels[i];
+      if (!Number.isFinite(lvl)) {
+        continue;
+      }
       const y: number = yFor(lvl);
 
       this.ctx.save();
@@ -72,14 +81,20 @@ export struct SignalTrendCanvas {
       this.ctx.fillText(lbl, padL - 6, y);
     }
 
-    if (this.values.length === 0) {
+    const finiteValues: number[] = [];
+    for (let i = 0; i < this.values.length; i++) {
+      if (Number.isFinite(this.values[i])) {
+        finiteValues.push(this.values[i]);
+      }
+    }
+    if (finiteValues.length === 0) {
       return;
     }
 
     const maxPoints: number = 30;
-    const pts: number[] = this.values.length > maxPoints
-      ? this.values.slice(this.values.length - maxPoints)
-      : this.values;
+    const pts: number[] = finiteValues.length > maxPoints
+      ? finiteValues.slice(finiteValues.length - maxPoints)
+      : finiteValues;
     const stepX: number = chartW / Math.max(1, maxPoints - 1);
     const startX: number = padL + chartW - (pts.length - 1) * stepX;
 
@@ -171,11 +186,11 @@ export struct SignalTrendCanvas {
         })
 
       Row() {
-        Text('1分钟前').fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`${this.timeSpanSec()}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
         Blank()
-        Text('40s前').fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`${Math.round((this.timeSpanSec() * 2) / 3)}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
         Blank()
-        Text('20s前').fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`${Math.round(this.timeSpanSec() / 3)}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
         Blank()
         Text(`现在 (${this.unit})`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
       }

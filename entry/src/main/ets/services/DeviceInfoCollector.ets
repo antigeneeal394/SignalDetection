@@ -74,12 +74,18 @@ export class DeviceInfoCollector {
       const w: number = disp.width;
       const h: number = disp.height;
       const dpi: number = disp.densityDPI;
-      const xDpi: number = disp.xDPI > 50 ? disp.xDPI : dpi;
-      const yDpi: number = disp.yDPI > 50 ? disp.yDPI : dpi;
-      screenRes = `${w} × ${h} px`;
-      screenDpi = `${dpi} dpi`;
-      refreshHz = `${disp.refreshRate} Hz`;
-      if (xDpi > 0 && yDpi > 0) {
+      const xDpi: number = Number.isFinite(disp.xDPI) && disp.xDPI > 50 ? disp.xDPI : dpi;
+      const yDpi: number = Number.isFinite(disp.yDPI) && disp.yDPI > 50 ? disp.yDPI : dpi;
+      if (Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0) {
+        screenRes = `${w} × ${h} px`;
+      }
+      if (Number.isFinite(dpi) && dpi > 0) {
+        screenDpi = `${dpi} dpi`;
+      }
+      if (Number.isFinite(disp.refreshRate) && disp.refreshRate > 0) {
+        refreshHz = `${disp.refreshRate} Hz`;
+      }
+      if (Number.isFinite(w) && w > 0 && Number.isFinite(h) && h > 0 && Number.isFinite(xDpi) && xDpi > 0 && Number.isFinite(yDpi) && yDpi > 0) {
         const diag: number = Math.sqrt((w / xDpi) * (w / xDpi) + (h / yDpi) * (h / yDpi));
         screenSize = `${diag.toFixed(2)} inches`;
       }
@@ -91,8 +97,10 @@ export class DeviceInfoCollector {
     let usedGb: number = 0;
     if (filesDir.length > 0) {
       try {
-        const totalBytes: number = statfs.getTotalSizeSync(filesDir);
-        const freeBytes: number = statfs.getFreeSizeSync(filesDir);
+        const rawTotal: number = statfs.getTotalSizeSync(filesDir);
+        const rawFree: number = statfs.getFreeSizeSync(filesDir);
+        const totalBytes: number = Number.isFinite(rawTotal) && rawTotal > 0 ? rawTotal : 0;
+        const freeBytes: number = Number.isFinite(rawFree) ? Math.max(0, Math.min(totalBytes, rawFree)) : totalBytes;
         const gbDiv: number = 1024 * 1024 * 1024;
         totalGb = totalBytes / gbDiv;
         usedGb = Math.max(0, totalBytes - freeBytes) / gbDiv;
@@ -153,14 +161,17 @@ export class DeviceInfoCollector {
       const soc: number = batteryInfo.batterySOC;
       const rawVolt: number = batteryInfo.voltage;
       let voltageV: number = 0;
-      if (rawVolt > 100000) {
-        voltageV = rawVolt / 1000000;
-      } else if (rawVolt > 100) {
-        voltageV = rawVolt / 1000;
-      } else {
-        voltageV = rawVolt;
+      if (Number.isFinite(rawVolt) && rawVolt > 0) {
+        if (rawVolt > 100000) {
+          voltageV = rawVolt / 1000000;
+        } else if (rawVolt > 100) {
+          voltageV = rawVolt / 1000;
+        } else {
+          voltageV = rawVolt;
+        }
       }
-      const tempC: number = batteryInfo.batteryTemperature / 10;
+      const rawTemp: number = batteryInfo.batteryTemperature;
+      const tempC: number = Number.isFinite(rawTemp) ? rawTemp / 10 : 0;
       const currentMa: number = batteryInfo.nowCurrent;
       return {
         status: DeviceInfoCollector.mapChargingState(Number(batteryInfo.chargingStatus)),
@@ -170,7 +181,7 @@ export class DeviceInfoCollector {
         levelPercent: Number.isFinite(soc) ? Math.max(0, Math.min(100, soc)) : 0,
         voltageVolts: voltageV,
         temperatureCelsius: tempC,
-        nowCurrentMa: `${currentMa} mA`
+        nowCurrentMa: Number.isFinite(currentMa) ? `${currentMa} mA` : '-'
       };
     } catch (_err) {
       return {
@@ -192,8 +203,8 @@ export class DeviceInfoCollector {
         distributionOSName: deviceInfo.distributionOSName || 'HarmonyOS',
         distributionOSVersion: deviceInfo.distributionOSVersion || '-',
         osFullName: deviceInfo.osFullName || '-',
-        sdkApiVersion: deviceInfo.sdkApiVersion,
-        firstApiVersion: deviceInfo.firstApiVersion,
+        sdkApiVersion: Number.isFinite(deviceInfo.sdkApiVersion) && deviceInfo.sdkApiVersion > 0 ? deviceInfo.sdkApiVersion : 0,
+        firstApiVersion: Number.isFinite(deviceInfo.firstApiVersion) && deviceInfo.firstApiVersion > 0 ? deviceInfo.firstApiVersion : 0,
         osReleaseType: deviceInfo.osReleaseType || '-',
         securityPatchTag: deviceInfo.securityPatchTag || '-',
         bootloaderVersion: deviceInfo.bootloaderVersion || '-',
