@@ -109,7 +109,7 @@ export class SignalConverters {
   }
 
   static gradeWifiRssi(rssi: number | null): SignalQuality {
-    if (rssi === null || !Number.isFinite(rssi) || rssi <= -127 || rssi > 0) {
+    if (rssi === null || !Number.isFinite(rssi) || rssi <= -127 || rssi >= 0) {
       return SignalQuality.UNKNOWN;
     }
     if (rssi >= -55) return SignalQuality.EXCELLENT;
@@ -189,7 +189,11 @@ export class SignalConverters {
 
     const groups: WifiApGroup[] = [];
     map.forEach((nodes: WifiAccessPoint[], key: string) => {
-      nodes.sort((a: WifiAccessPoint, b: WifiAccessPoint) => b.rssi - a.rssi);
+      nodes.sort((a: WifiAccessPoint, b: WifiAccessPoint) => {
+        const ar: number = Number.isFinite(a.rssi) ? a.rssi : -999;
+        const br: number = Number.isFinite(b.rssi) ? b.rssi : -999;
+        return br - ar;
+      });
       const display: string = key === '<隐藏网络>' ? key : SignalConverters.maskIfPrivate(key, privacyEnabled, 3);
       groups.push({
         ssidKey: key,
@@ -199,7 +203,11 @@ export class SignalConverters {
       });
     });
 
-    groups.sort((a: WifiApGroup, b: WifiApGroup) => b.primaryAp.rssi - a.primaryAp.rssi);
+    groups.sort((a: WifiApGroup, b: WifiApGroup) => {
+      const ar: number = Number.isFinite(a.primaryAp.rssi) ? a.primaryAp.rssi : -999;
+      const br: number = Number.isFinite(b.primaryAp.rssi) ? b.primaryAp.rssi : -999;
+      return br - ar;
+    });
     return groups;
   }
 

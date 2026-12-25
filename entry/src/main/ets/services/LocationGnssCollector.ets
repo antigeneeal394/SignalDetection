@@ -289,9 +289,10 @@ export class LocationGnssCollector {
   private inferConstellationBySvid(svid: number): GnssConstellation {
     if (svid >= 1 && svid <= 32) return GnssConstellation.GPS;
     if (svid >= 65 && svid <= 96) return GnssConstellation.GLONASS;
+    if (svid >= 120 && svid <= 158) return GnssConstellation.SBAS;
     if (svid >= 193 && svid <= 200) return GnssConstellation.QZSS;
     if (svid >= 201 && svid <= 263) return GnssConstellation.BEIDOU;
     if (svid >= 301 && svid <= 336) return GnssConstellation.GALILEO;
-    return GnssConstellation.GPS;
+    return GnssConstellation.OTHER;
   }
 }

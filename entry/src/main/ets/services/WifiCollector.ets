@@ -279,7 +279,7 @@ export class WifiCollector {
         : null;
       return {
         isConnected: true,
-        ssid: linked.ssid && linked.ssid.length > 0 ? linked.ssid : '已连接 WiFi',
+        ssid: linked.ssid && linked.ssid.trim().length > 0 ? linked.ssid : '已连接 WiFi',
         bssid: linked.bssid && linked.bssid.length > 0 ? linked.bssid : '-',
         rssi: validRssi,
         linkSpeedMbps: validLinkSpeed,

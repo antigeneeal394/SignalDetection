@@ -376,6 +376,7 @@ try {
       assert.equal(SignalConverters.gradeWifiRssi(-80), SignalQuality.FAIR);
       assert.equal(SignalConverters.gradeWifiRssi(-85), SignalQuality.POOR);
       assert.equal(SignalConverters.gradeWifiRssi(-127), SignalQuality.UNKNOWN);
+      assert.equal(SignalConverters.gradeWifiRssi(0), SignalQuality.UNKNOWN);
       assert.equal(SignalConverters.gradeWifiRssi(null), SignalQuality.UNKNOWN);
     });
 
@@ -500,6 +501,15 @@ try {
       const masked = SignalConverters.groupWifiAccessPoints(aps, true);
       assert.equal(masked[0].displayName, '<隐藏网络>');
       assert.equal(masked[1].displayName, 'Mes****t');
+
+      const withNan = SignalConverters.groupWifiAccessPoints([
+        { ssid: 'NanMesh', bssid: '22:22:22:22:22:01', rssi: Number.NaN, frequencyMhz: 2412, channel: 1, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
+        { ssid: 'NanMesh', bssid: '22:22:22:22:22:02', rssi: -62, frequencyMhz: 2412, channel: 1, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
+        { ssid: 'ValidAp', bssid: '33:33:33:33:33:01', rssi: -55, frequencyMhz: 5180, channel: 36, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA2' }
+      ], false);
+      assert.equal(withNan[0].ssidKey, 'ValidAp');
+      assert.equal(withNan[1].primaryAp.rssi, -62, 'Finite RSSI must outrank NaN as primaryAp');
+      assert.ok(Number.isNaN(withNan[1].nodes[1].rssi), 'NaN RSSI must sort to end of nodes');
     });
   });
 

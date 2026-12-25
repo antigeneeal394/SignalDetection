@@ -816,6 +816,21 @@ try {
       assert.equal(latest.satellites.length, 3);
       assert.equal(latest.latitude, 39.908);
 
+      // Fallback SVID inference when satelliteConstellation is undefined
+      mocks.loc.listeners.satelliteStatusChange[0]({
+        satellitesNumber: 2,
+        satelliteIds: [133, 999],
+        carrierToNoiseDensitys: [25, 20],
+        altitudes: [40, 30],
+        azimuths: [180, 90],
+        carrierFrequencies: [1575420000, 0]
+      });
+      assert.equal(latest.satellites.length, 2);
+      const sbasSat = latest.satellites.find((s) => s.svid === 133);
+      const otherSat = latest.satellites.find((s) => s.svid === 999);
+      assert.equal(sbasSat.constellation, GnssConstellation.SBAS, 'SVID 120-158 must infer SBAS');
+      assert.equal(otherSat.constellation, GnssConstellation.OTHER, 'Unknown SVID must infer OTHER, not GPS');
+
       // refreshLocationServiceEnabled propagates system Location switch toggles
       mocks.loc.enabled = false;
       collector.refreshLocationServiceEnabled();
