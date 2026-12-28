@@ -5,15 +5,34 @@ import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 export struct SatelliteBarChartCanvas {
   @Prop @Watch('onRedrawNeeded') satellites: SatelliteInfo[] = [];
   @Prop @Watch('onRedrawNeeded') darkMode: boolean = false;
+  @Prop @Watch('onVisibilityChanged') isVisible: boolean = true;
 
   private settings: RenderingContextSettings = new RenderingContextSettings(true);
   private ctx: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.settings);
   private isReady: boolean = false;
+  private needsRedraw: boolean = false;
 
-  onRedrawNeeded(): void {
-    if (this.isReady) {
+  private requestDraw(): void {
+    if (!this.isReady) {
+      return;
+    }
+    if (!this.isVisible) {
+      this.needsRedraw = true;
+      return;
+    }
+    this.needsRedraw = false;
+    this.draw();
+  }
+
+  onVisibilityChanged(): void {
+    if (this.isVisible && this.isReady && this.needsRedraw) {
+      this.needsRedraw = false;
       this.draw();
     }
+  }
+
+  onRedrawNeeded(): void {
+    this.requestDraw();
   }
 
   private draw(): void {
@@ -167,11 +186,11 @@ export struct SatelliteBarChartCanvas {
       .height(190)
       .onReady(() => {
         this.isReady = true;
-        this.draw();
+        this.requestDraw();
       })
       .onAreaChange((oldArea: Area, newArea: Area) => {
         if (this.isReady && (oldArea.width !== newArea.width || oldArea.height !== newArea.height)) {
-          this.draw();
+          this.requestDraw();
         }
       })
   }

@@ -119,20 +119,11 @@ export struct DeviceView {
             }
             .width('100%')
 
-            Stack({ alignContent: Alignment.Start }) {
-              Column()
-                .width('100%')
-                .height(8)
-                .borderRadius(4)
-                .backgroundColor(this.palette().divider)
-              Column()
-                .width(`${Math.round(this.storageRatio() * 100)}%`)
-                .height(8)
-                .borderRadius(4)
-                .backgroundColor(this.palette().primary)
-                .animation({ duration: 220, curve: Curve.EaseOut })
-            }
-            .width('100%')
+            Progress({ value: Math.round(this.storageRatio() * 100), total: 100, type: ProgressType.Linear })
+              .width('100%')
+              .color(this.palette().primary)
+              .backgroundColor(this.palette().divider)
+              .style({ strokeWidth: 8, enableSmoothEffect: true })
           }
           .width('100%')
           .padding({ top: 2, bottom: 4 })

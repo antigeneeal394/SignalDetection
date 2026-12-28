@@ -87,6 +87,7 @@ export struct WifiView {
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
   @Prop refreshIntervalSec: number = 2;
+  @Prop isActive: boolean = true;
 
   onSelectBand: (band: WifiBandFilter) => void = () => {};
   onSelectListMode: (mode: WifiListMode) => void = () => {};
@@ -397,7 +398,8 @@ export struct WifiView {
               unit: 'dBm',
               accentColor: this.palette().secondary,
               darkMode: this.darkMode,
-              refreshIntervalSec: this.refreshIntervalSec
+              refreshIntervalSec: this.refreshIntervalSec,
+              isVisible: this.isActive
             })
 
             if (this.trendSummaryText().length > 0) {
@@ -454,7 +456,8 @@ export struct WifiView {
             accessPoints: this.wifi.scanResults,
             bandFilter: this.bandFilter,
             privacyMask: this.privacyMask,
-            darkMode: this.darkMode
+            darkMode: this.darkMode,
+            isVisible: this.isActive
           })
 
           if (this.wifi.scanResults.length > 0) {
@@ -487,20 +490,11 @@ export struct WifiView {
                           .maxLines(1)
                       }
                     }
-                    Stack({ alignContent: Alignment.Start }) {
-                      Column()
-                        .width('100%')
-                        .height(4)
-                        .borderRadius(2)
-                        .backgroundColor(this.palette().divider)
-                      Column()
-                        .width(`${item.score}%`)
-                        .height(4)
-                        .borderRadius(2)
-                        .backgroundColor(this.ratingFg(item.score))
-                        .animation({ duration: 220, curve: Curve.EaseOut })
-                    }
-                    .width('100%')
+                    Progress({ value: item.score, total: 100, type: ProgressType.Linear })
+                      .width('100%')
+                      .color(this.ratingFg(item.score))
+                      .backgroundColor(this.palette().divider)
+                      .style({ strokeWidth: 4, enableSmoothEffect: true })
                   }
                   .alignItems(HorizontalAlign.Center)
                   .layoutWeight(1)

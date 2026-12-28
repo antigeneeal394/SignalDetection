@@ -25,6 +25,7 @@ export struct LocationView {
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
+  @Prop isActive: boolean = true;
 
   onToggleUsedOnly: (usedOnly: boolean) => void = () => {};
   onSelectChartMode: (mode: LocationChartMode) => void = () => {};
@@ -445,19 +446,17 @@ export struct LocationView {
           Column() {
             SatelliteSkyPlotCanvas({
               satellites: this.location.satellites,
-              darkMode: this.darkMode
+              darkMode: this.darkMode,
+              isVisible: this.isActive && this.chartMode === LocationChartMode.SKYPLOT
             })
               .visibility(this.chartMode === LocationChartMode.SKYPLOT ? Visibility.Visible : Visibility.None)
-              .opacity(this.chartMode === LocationChartMode.SKYPLOT ? 1 : 0)
-              .animation({ duration: 160, curve: Curve.EaseOut })
 
             SatelliteBarChartCanvas({
               satellites: this.location.satellites,
-              darkMode: this.darkMode
+              darkMode: this.darkMode,
+              isVisible: this.isActive && this.chartMode === LocationChartMode.BAR
             })
               .visibility(this.chartMode === LocationChartMode.BAR ? Visibility.Visible : Visibility.None)
-              .opacity(this.chartMode === LocationChartMode.BAR ? 1 : 0)
-              .animation({ duration: 160, curve: Curve.EaseOut })
           }
           .width('100%')
         }

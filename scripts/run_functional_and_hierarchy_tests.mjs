@@ -442,8 +442,8 @@ function createMockCanvasCtx(width = 360, height = 200) {
   };
 }
 
-// Helper: execute extracted `draw()` body from ArkTS Canvas struct against mock ctx
-function runCanvasDraw(relPath, stateProps, width, height) {
+// Helper: instantiate extracted ArkTS Canvas struct against mock ctx
+function createCanvasRunner(relPath, stateProps, width, height) {
   let src = fs.readFileSync(path.join(REPO_ROOT, relPath), 'utf8');
   const startIdx = src.indexOf('export struct ');
   assert.ok(startIdx >= 0, `struct not found in ${relPath}`);
@@ -463,6 +463,7 @@ import type { FreshPalette } from './entry/src/main/ets/theme/FreshTheme.ts';
 export class CanvasRunner {
   ctx: any;
   isReady: boolean = true;
+  isVisible: boolean = true;
   accessPoints: any[] = [];
   bandFilter: any = WifiBandFilter.ALL;
   privacyMask: boolean = false;
@@ -485,6 +486,12 @@ ${lines.join('\n')}
     const runner = new mod.CanvasRunner();
     Object.assign(runner, stateProps);
     runner.ctx = createMockCanvasCtx(width, height);
+    return runner;
+  });
+}
+
+function runCanvasDraw(relPath, stateProps, width, height) {
+  return createCanvasRunner(relPath, stateProps, width, height).then((runner) => {
     runner.run();
     return runner.ctx.ops;
   });
@@ -1007,9 +1014,14 @@ try {
       assert.ok(privacyPos > guidePos, 'PrivacyPolicyOverlay must be topmost layer in Stack');
 
       // Persistent animated Tabs cover all 4 AppTab values cleanly without destroy/rebuild
-      assert.ok(buildSrc.includes('Tabs({ barPosition: BarPosition.End, index: this.activeTab, controller: this.tabsController })'));
+      assert.ok(buildSrc.includes('Tabs({ barPosition: BarPosition.End, index: $$this.tabsIndex, controller: this.tabsController })'));
       assert.equal((buildSrc.match(/TabContent\(\)\s*\{/g) || []).length, 4, 'Tabs must contain exactly 4 TabContent views');
       assert.ok(buildSrc.includes('.barHeight(0)') && buildSrc.includes('.scrollable(false)') && buildSrc.includes('.animationDuration(200)'));
+      assert.ok(buildSrc.includes('.clip(true)'), 'Tabs must clip horizontal slide transitions');
+      assert.ok(buildSrc.includes('.onAnimationStart('), 'Tabs must sync activeTab in onAnimationStart');
+      assert.ok(buildSrc.includes('isActive: this.activeTab === AppTab.CELLULAR'));
+      assert.ok(buildSrc.includes('isActive: this.activeTab === AppTab.WIFI'));
+      assert.ok(buildSrc.includes('isActive: this.activeTab === AppTab.LOCATION'));
       assert.ok(buildSrc.includes('CellularView({') && buildSrc.includes('WifiView({') && buildSrc.includes('LocationView({') && buildSrc.includes('DeviceView({'));
       assert.ok(buildSrc.includes('this.activeTab === AppTab.CELLULAR'));
       assert.ok(buildSrc.includes('this.activeTab === AppTab.WIFI'));
@@ -1065,7 +1077,7 @@ try {
       assert.equal(totalTitles, 13, `Expected 13 FreshSectionTitle card headers across 4 tabs, found ${totalTitles}`);
     });
 
-    await test('All 3 Canvas components draw cleanly across edge cases (0x0, empty, 1pt, 35pts, dark/light, privacy)', async () => {
+    await test('All 4 Canvas components draw cleanly across edge cases (0x0, empty, 1pt, 35pts, dark/light, privacy)', async () => {
       // SignalTrendCanvas
       let ops = await runCanvasDraw('entry/src/main/ets/components/SignalTrendCanvas.ets', { values: [] }, 0, 0);
       assert.equal(ops.length, 0);
@@ -1163,6 +1175,39 @@ try {
           barOps = await runCanvasDraw('entry/src/main/ets/components/SatelliteBarChartCanvas.ets', { satellites: manySats, darkMode: dark }, w, 190);
           assert.ok(barOps.includes('rect') && barOps.includes('stroke') && barOps.includes('fillText'));
         }
+      }
+    });
+
+    await test('All 4 Canvas components skip draw while invisible and flush deferred redraw on return', async () => {
+      const cases = [
+        ['entry/src/main/ets/components/SignalTrendCanvas.ets', { values: [-90, -85], isVisible: false }, 320, 140],
+        ['entry/src/main/ets/components/WifiChannelCanvas.ets', {
+          accessPoints: [{ ssid: 'Test', bssid: '11:22:33:44:55:01', rssi: -52, frequencyMhz: 2412, channel: 1, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' }],
+          bandFilter: WifiBandFilter.BAND_24G,
+          isVisible: false
+        }, 340, 205],
+        ['entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', {
+          satellites: [{ svid: 1, constellation: GnssConstellation.GPS, azimuthDeg: 90, elevationDeg: 45, cn0DbHz: 35, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true }],
+          isVisible: false
+        }, 250, 250],
+        ['entry/src/main/ets/components/SatelliteBarChartCanvas.ets', {
+          satellites: [{ svid: 1, constellation: GnssConstellation.GPS, azimuthDeg: 90, elevationDeg: 45, cn0DbHz: 35, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true }],
+          isVisible: false
+        }, 320, 190]
+      ];
+      for (const [rel, props, w, h] of cases) {
+        const runner = await createCanvasRunner(rel, props, w, h);
+        runner.onRedrawNeeded();
+        assert.equal(runner.ctx.ops.length, 0, `${rel} must not draw while isVisible=false`);
+        assert.equal(runner.needsRedraw, true, `${rel} must mark needsRedraw=true while invisible`);
+        // Calling onVisibilityChanged while still hidden must stay idle
+        runner.onVisibilityChanged();
+        assert.equal(runner.ctx.ops.length, 0, `${rel} must stay idle until isVisible becomes true`);
+        // Returning to visible flushes the deferred draw exactly once
+        runner.isVisible = true;
+        runner.onVisibilityChanged();
+        assert.equal(runner.needsRedraw, false, `${rel} must clear needsRedraw after deferred draw`);
+        assert.ok(runner.ctx.ops.length > 0, `${rel} must execute deferred draw on becoming visible`);
       }
     });
   });
@@ -1530,8 +1575,21 @@ ${body}
       assert.ok(indexSrc.includes('TransitionEffect.OPACITY.animation('), 'Overlays must animate fade/scale transitions');
       assert.ok(indexSrc.includes('const slotsPromise: Promise<SimSlotState[]>'), 'sampleAllOnce must run cellular and WiFi concurrently');
       assert.ok(locSrc.includes('Visibility.Visible : Visibility.None'), 'LocationView must keep both GNSS Canvas views mounted');
-      assert.ok(devSrc.includes('.animation({ duration: 220, curve: Curve.EaseOut })'), 'DeviceView storage bar must animate width');
-      assert.ok(wifiSrc.includes('.animation({ duration: 220, curve: Curve.EaseOut })'), 'WifiView channel rating bars must animate width');
+      assert.ok(!/\.visibility\([\s\S]{0,80}\.(opacity|animation)\(/.test(locSrc), 'LocationView must not mix opacity/animation with Visibility.None');
+      assert.ok(devSrc.includes('Progress({ value:') && devSrc.includes('enableSmoothEffect: true'), 'DeviceView storage bar must use native Progress with enableSmoothEffect');
+      assert.ok(wifiSrc.includes('Progress({ value:') && wifiSrc.includes('enableSmoothEffect: true'), 'WifiView channel rating bars must use native Progress with enableSmoothEffect');
+      assert.ok(cellSrc.includes('isVisible: this.isActive'), 'CellularView must gate SignalTrendCanvas visibility');
+      assert.ok((wifiSrc.match(/isVisible: this\.isActive/g) || []).length === 2, 'WifiView must gate both Canvas views by isActive');
+      assert.ok(locSrc.includes('isVisible: this.isActive && this.chartMode === LocationChartMode.SKYPLOT'));
+      assert.ok(locSrc.includes('isVisible: this.isActive && this.chartMode === LocationChartMode.BAR'));
+      for (const [name, src] of [['SignalTrendCanvas', trendSrc], ['WifiChannelCanvas', chSrc], ['SatelliteSkyPlotCanvas', skySrc], ['SatelliteBarChartCanvas', barSrc]]) {
+        assert.ok(src.includes('onVisibilityChanged') && src.includes('needsRedraw') && src.includes('requestDraw()'), `${name} must defer draws while invisible`);
+      }
+      assert.ok(indexSrc.includes("id('metricGuideCard')") && indexSrc.includes("id('metricGuideOverlay')"), 'MetricGuideOverlay must declare stable IDs');
+      assert.ok(indexSrc.includes("id('privacyPolicyCard')") && indexSrc.includes("id('privacyPolicyOverlay')"), 'PrivacyPolicyOverlay must declare stable IDs');
+      assert.ok(indexSrc.includes('@State tabsIndex: number = 0;') && !indexSrc.includes('this.tabsIndex ='), 'tabsIndex must only be updated by Tabs $$ binding, never manually');
+      assert.ok(/SettingsSheetBuilder\(\), \{[\s\S]{0,80}dragBar: false/.test(indexSrc), 'Single-detent SettingsSheetBuilder must set dragBar: false');
+      assert.ok(/NmeaSheetBuilder\(\), \{[\s\S]{0,100}dragBar: true/.test(indexSrc), 'Multi-detent NmeaSheetBuilder must keep dragBar: true');
 
       // Dynamic & darkMode-aware ForEach keys
       assert.ok(cellSrc.includes('this.selectedSimSlot === slot.slotIndex}_${this.darkMode'));

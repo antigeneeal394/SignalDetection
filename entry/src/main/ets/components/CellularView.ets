@@ -76,6 +76,7 @@ export struct CellularView {
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
   @Prop refreshIntervalSec: number = 2;
+  @Prop isActive: boolean = true;
 
   onSelectSlot: (idx: number) => void = () => {};
   onSelectMetric: (metric: CellularMetricType) => void = () => {};
@@ -522,7 +523,8 @@ export struct CellularView {
             unit: this.selectedMetric === CellularMetricType.RSRP ? 'dBm' : 'dB',
             accentColor: this.selectedMetric === CellularMetricType.RSRP ? this.palette().primary : (this.selectedMetric === CellularMetricType.RSRQ ? this.palette().secondary : this.palette().excellent),
             darkMode: this.darkMode,
-            refreshIntervalSec: this.refreshIntervalSec
+            refreshIntervalSec: this.refreshIntervalSec,
+            isVisible: this.isActive
           })
 
           if (this.trendSummaryText().length > 0) {

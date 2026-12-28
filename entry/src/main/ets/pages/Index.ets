@@ -164,6 +164,7 @@ struct SettingToggleRow {
 @Component
 struct Index {
   @State activeTab: AppTab = AppTab.CELLULAR;
+  @State tabsIndex: number = 0;
   @State selectedSimSlot: number = 0;
   @State selectedCellularMetric: CellularMetricType = CellularMetricType.RSRP;
   @State wifiBandFilter: WifiBandFilter = WifiBandFilter.ALL;
@@ -1360,6 +1361,7 @@ struct Index {
       .borderRadius(22)
       .backgroundColor(this.palette().card)
       .border({ width: 1, color: this.palette().border })
+      .id('metricGuideCard')
       .transition(
         TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut })
           .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
@@ -1367,6 +1369,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    .id('metricGuideOverlay')
     .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
@@ -1518,6 +1521,7 @@ struct Index {
       .borderRadius(22)
       .backgroundColor(this.palette().card)
       .border({ width: 1, color: this.palette().border })
+      .id('privacyPolicyCard')
       .transition(
         TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut })
           .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
@@ -1525,6 +1529,7 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    .id('privacyPolicyOverlay')
     .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
@@ -1611,12 +1616,12 @@ struct Index {
         .backgroundColor(this.palette().card)
         .bindSheet($$this.showSettingsSheet, this.SettingsSheetBuilder(), {
           height: SheetSize.LARGE,
-          dragBar: true,
+          dragBar: false,
           backgroundColor: this.palette().card
         })
 
         // Main Tab Content Area (persistent TabContent keeps scroll & Canvas alive for jank-free switching)
-        Tabs({ barPosition: BarPosition.End, index: this.activeTab, controller: this.tabsController }) {
+        Tabs({ barPosition: BarPosition.End, index: $$this.tabsIndex, controller: this.tabsController }) {
           TabContent() {
             CellularView({
               simSlots: this.simSlots,
@@ -1628,6 +1633,7 @@ struct Index {
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
               refreshIntervalSec: this.settings.refreshIntervalSec,
+              isActive: this.activeTab === AppTab.CELLULAR,
               onSelectSlot: (idx: number) => {
                 this.selectedSimSlot = idx;
               },
@@ -1659,6 +1665,7 @@ struct Index {
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
               refreshIntervalSec: this.settings.refreshIntervalSec,
+              isActive: this.activeTab === AppTab.WIFI,
               onSelectBand: (b: WifiBandFilter) => {
                 this.wifiBandFilter = b;
               },
@@ -1694,6 +1701,7 @@ struct Index {
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
+              isActive: this.activeTab === AppTab.LOCATION,
               onToggleUsedOnly: (usedOnly: boolean) => {
                 this.locationUsedOnly = usedOnly;
               },
@@ -1725,8 +1733,12 @@ struct Index {
         .barHeight(0)
         .scrollable(false)
         .animationDuration(200)
+        .clip(true)
         .layoutWeight(1)
         .width('100%')
+        .onAnimationStart((_index: number, targetIndex: number) => {
+          this.activeTab = this.tabFromIndex(targetIndex);
+        })
         .onChange((idx: number) => {
           this.switchTab(this.tabFromIndex(idx), false);
         })
