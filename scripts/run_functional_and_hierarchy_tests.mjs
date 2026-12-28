@@ -1006,11 +1006,15 @@ try {
       assert.ok(guidePos > nmeaSheetPos, 'MetricGuideOverlay must sit above main UI and sheets');
       assert.ok(privacyPos > guidePos, 'PrivacyPolicyOverlay must be topmost layer in Stack');
 
-      // Bottom tab switching covers all 4 AppTab values cleanly
+      // Persistent animated Tabs cover all 4 AppTab values cleanly without destroy/rebuild
+      assert.ok(buildSrc.includes('Tabs({ barPosition: BarPosition.End, index: this.activeTab, controller: this.tabsController })'));
+      assert.equal((buildSrc.match(/TabContent\(\)\s*\{/g) || []).length, 4, 'Tabs must contain exactly 4 TabContent views');
+      assert.ok(buildSrc.includes('.barHeight(0)') && buildSrc.includes('.scrollable(false)') && buildSrc.includes('.animationDuration(200)'));
+      assert.ok(buildSrc.includes('CellularView({') && buildSrc.includes('WifiView({') && buildSrc.includes('LocationView({') && buildSrc.includes('DeviceView({'));
       assert.ok(buildSrc.includes('this.activeTab === AppTab.CELLULAR'));
       assert.ok(buildSrc.includes('this.activeTab === AppTab.WIFI'));
       assert.ok(buildSrc.includes('this.activeTab === AppTab.LOCATION'));
-      assert.ok(buildSrc.includes('else {'));
+      assert.ok(buildSrc.includes('this.activeTab === AppTab.DEVICE'));
     });
 
     await test('onBackPress precedence blocks consent bypass and closes top overlay first', async () => {
@@ -1193,6 +1197,11 @@ const CellularMetricType = { RSRP: 'RSRP' };
 const WifiBandFilter = { ALL: 'ALL' };
 const WifiListMode = { AP: 'AP' };
 const LocationChartMode = { SKYPLOT: 'SKY', BAR: 'BAR' };
+class TabsController {
+  changeIndex(i: number) {
+    globalThis.__INDEX_TEST__.tabChanges = (globalThis.__INDEX_TEST__.tabChanges || []).concat([i]);
+  }
+}
 const PersistentStorage = { persistProp(_k: string, _v: any) {} };
 const bundleManager = { BundleFlag: { GET_BUNDLE_INFO_WITH_APPLICATION: 1 }, getBundleInfoForSelfSync() { return { appInfo: { accessTokenId: 1 } }; } };
 const abilityAccessCtrl = {
@@ -1448,11 +1457,54 @@ ${body}
       assert.equal(app.locationState.fixModeLabel, '3D 定位');
       assert.equal(app.locationState.ttffMs, 1800);
       assert.equal(t.locClearCalls, 1);
+
+      // Smoothness runtime: switchTab, NMEA background deferral + immediate flush, visible coalescing, deviceState diffing
+      t.tabChanges = [];
+      app.switchTab(0);
+      assert.deepEqual(t.tabChanges, [], 'Same-tab switch must not invoke changeIndex');
+      app.switchTab(1);
+      assert.equal(app.activeTab, 1);
+      assert.deepEqual(t.tabChanges, [1]);
+      assert.equal(app.tabFromIndex(2), 2);
+      assert.equal(app.tabFromIndex(3), 3);
+      assert.equal(app.tabFromIndex(99), 0);
+
+      // While on WiFi tab, NMEA-only updates defer into pendingLocationState without mutating locationState
+      app.applyIncomingLocation({ ...app.locationState, nmeaLogs: [{ timestampMs: 2000, sentence: '$GNRMC,BG' }] });
+      assert.equal(app.locationState.nmeaLogs.length, 0, 'Background NMEA-only burst must not churn UI state');
+      assert.ok(app.pendingLocationState !== null);
+      // Coordinate change flushes immediately even on background tab
+      app.applyIncomingLocation({ ...app.locationState, latitude: 31.23, longitude: 121.47, nmeaLogs: [{ timestampMs: 2001, sentence: '$GNRMC,FIX' }] });
+      assert.equal(app.locationState.latitude, 31.23);
+      assert.equal(app.locationState.nmeaLogs.length, 1);
+      // Defer again, then switch to LOCATION tab -> must flush immediately
+      app.applyIncomingLocation({ ...app.locationState, nmeaLogs: [{ timestampMs: 2002, sentence: '$GNRMC,A' }, { timestampMs: 2003, sentence: '$GNRMC,B' }] });
+      assert.equal(app.locationState.nmeaLogs.length, 1);
+      app.switchTab(2);
+      assert.equal(app.locationState.nmeaLogs.length, 2, 'Switching to LOCATION tab must flush pending NMEA snapshot');
+      // Rapid visible NMEA-only updates coalesce into a single 250ms trailing flush
+      app.applyIncomingLocation({ ...app.locationState, nmeaLogs: [{ timestampMs: 2004, sentence: '$GNRMC,C' }] });
+      assert.equal(app.locationState.nmeaLogs.length, 2, 'Visible NMEA burst within 250ms should coalesce');
+      await new Promise((r) => setTimeout(r, 280));
+      assert.equal(app.locationState.nmeaLogs.length, 1, 'Trailing timer must flush coalesced NMEA snapshot');
+      app.stopPendingLocationTimer();
+
+      // hasDeviceStateChanged skips redundant deviceState assignment inside sampleAllOnce
+      const origDev = app.deviceState;
+      t.collectDevice = () => createEmptyDeviceState();
+      await app.sampleAllOnce();
+      assert.equal(app.deviceState, origDev, 'Unchanged device snapshot must preserve object reference');
+      const changedDev = createEmptyDeviceState();
+      changedDev.battery.levelPercent = 66;
+      t.collectDevice = () => changedDev;
+      await app.sampleAllOnce();
+      assert.equal(app.deviceState.battery.levelPercent, 66);
     });
 
     await test('Exhaustive static guards: ForEach keys, FlexWrap pills, minHeight buttons, skyplot dark ink & doc sync', async () => {
       const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
       const abilitySrc = read('entry/src/main/ets/entryability/EntryAbility.ets');
+      const freshSrc = read('entry/src/main/ets/components/FreshComponents.ets');
       const cellSrc = read('entry/src/main/ets/components/CellularView.ets');
       const wifiSrc = read('entry/src/main/ets/components/WifiView.ets');
       const locSrc = read('entry/src/main/ets/components/LocationView.ets');
@@ -1467,6 +1519,19 @@ ${body}
 
       // EntryAbility ignores app-driven setColorMode override callbacks
       assert.ok(abilitySrc.includes("AppStorage.get<string>('pref_themeMode') ?? 'system'"));
+
+      // Smoothness, press feedback, spring scrolling & persistent GNSS Canvas guards
+      for (const [name, src] of [['Index', indexSrc], ['FreshComponents', freshSrc], ['CellularView', cellSrc], ['WifiView', wifiSrc], ['LocationView', locSrc]]) {
+        assert.ok(src.includes('.stateStyles({') && src.includes('pressed:'), `${name} must declare pressed stateStyles feedback`);
+      }
+      for (const [name, src] of [['Index', indexSrc], ['CellularView', cellSrc], ['WifiView', wifiSrc], ['LocationView', locSrc], ['DeviceView', devSrc]]) {
+        assert.ok(src.includes('.edgeEffect(EdgeEffect.Spring)'), `${name} Scroll must use EdgeEffect.Spring`);
+      }
+      assert.ok(indexSrc.includes('TransitionEffect.OPACITY.animation('), 'Overlays must animate fade/scale transitions');
+      assert.ok(indexSrc.includes('const slotsPromise: Promise<SimSlotState[]>'), 'sampleAllOnce must run cellular and WiFi concurrently');
+      assert.ok(locSrc.includes('Visibility.Visible : Visibility.None'), 'LocationView must keep both GNSS Canvas views mounted');
+      assert.ok(devSrc.includes('.animation({ duration: 220, curve: Curve.EaseOut })'), 'DeviceView storage bar must animate width');
+      assert.ok(wifiSrc.includes('.animation({ duration: 220, curve: Curve.EaseOut })'), 'WifiView channel rating bars must animate width');
 
       // Dynamic & darkMode-aware ForEach keys
       assert.ok(cellSrc.includes('this.selectedSimSlot === slot.slotIndex}_${this.darkMode'));

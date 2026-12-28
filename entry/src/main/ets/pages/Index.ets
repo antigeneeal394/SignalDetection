@@ -56,6 +56,19 @@ struct TopActionPill {
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.active ? this.palette().primarySoft : this.palette().subtleTile)
     .border({ width: 0.8, color: this.active ? this.activeColor : this.palette().border })
+    .scale({ x: 1, y: 1 })
+    .opacity(1)
+    .stateStyles({
+      normal: {
+        .scale({ x: 1, y: 1 })
+        .opacity(1)
+      },
+      pressed: {
+        .scale({ x: 0.92, y: 0.92 })
+        .opacity(0.8)
+      }
+    })
+    .animation({ duration: 140, curve: Curve.EaseOut })
     .onClick(() => {
       this.onTap();
     })
@@ -91,6 +104,19 @@ struct BottomTabButton {
     .padding({ top: 6, bottom: 6 })
     .borderRadius(16)
     .backgroundColor(this.active ? this.palette().primarySoft : Color.Transparent)
+    .scale({ x: 1, y: 1 })
+    .opacity(1)
+    .stateStyles({
+      normal: {
+        .scale({ x: 1, y: 1 })
+        .opacity(1)
+      },
+      pressed: {
+        .scale({ x: 0.94, y: 0.94 })
+        .opacity(0.82)
+      }
+    })
+    .animation({ duration: 160, curve: Curve.EaseOut })
     .onClick(() => {
       this.onTap();
     })
@@ -163,11 +189,15 @@ struct Index {
 
   private readonly refreshOptions: number[] = [1, 2, 3, 5];
   private readonly themeModes: string[] = ['system', 'light', 'dark'];
+  private tabsController: TabsController = new TabsController();
   private cellularCollector: CellularCollector = new CellularCollector();
   private wifiCollector: WifiCollector = new WifiCollector();
   private deviceCollector: DeviceInfoCollector = new DeviceInfoCollector();
   private locationCollector: LocationGnssCollector | null = null;
   private pollTimerId: number = -1;
+  private pendingLocationState: LocationTabState | null = null;
+  private pendingLocationTimerId: number = -1;
+  private lastLocationEmitMs: number = 0;
   private isSampling: boolean = false;
 
   private palette(): FreshPalette {
@@ -266,6 +296,8 @@ struct Index {
 
   private withdrawPrivacyConsentAndExit(): void {
     this.stopPollingTimer();
+    this.stopPendingLocationTimer();
+    this.pendingLocationState = null;
     if (this.locationCollector !== null) {
       this.locationCollector.stop();
     }
@@ -300,15 +332,118 @@ struct Index {
     }
   }
 
+  private tabFromIndex(idx: number): AppTab {
+    if (idx === 1) return AppTab.WIFI;
+    if (idx === 2) return AppTab.LOCATION;
+    if (idx === 3) return AppTab.DEVICE;
+    return AppTab.CELLULAR;
+  }
+
+  private switchTab(nextTab: AppTab, syncController: boolean = true): void {
+    if (nextTab === AppTab.LOCATION) {
+      this.flushPendingLocationState();
+    }
+    if (this.activeTab === nextTab) {
+      return;
+    }
+    this.activeTab = nextTab;
+    if (syncController) {
+      this.tabsController.changeIndex(nextTab);
+    }
+  }
+
+  private stopPendingLocationTimer(): void {
+    if (this.pendingLocationTimerId >= 0) {
+      clearTimeout(this.pendingLocationTimerId);
+      this.pendingLocationTimerId = -1;
+    }
+  }
+
+  private flushPendingLocationState(): void {
+    this.stopPendingLocationTimer();
+    if (this.pendingLocationState !== null && !this.settings.isFrozen && this.privacyAccepted) {
+      this.locationState = this.pendingLocationState;
+      this.lastLocationEmitMs = Date.now();
+    }
+    this.pendingLocationState = null;
+  }
+
+  private schedulePendingLocationFlush(): void {
+    if (this.pendingLocationTimerId >= 0) {
+      return;
+    }
+    this.pendingLocationTimerId = setTimeout(() => {
+      this.pendingLocationTimerId = -1;
+      if (this.pendingLocationState !== null && !this.settings.isFrozen && this.privacyAccepted) {
+        this.locationState = this.pendingLocationState;
+        this.lastLocationEmitMs = Date.now();
+        this.pendingLocationState = null;
+      }
+    }, 250);
+  }
+
+  private applyIncomingLocation(loc: LocationTabState): void {
+    if (this.settings.isFrozen || !this.privacyAccepted) {
+      return;
+    }
+    const coordsChanged: boolean = loc.latitude !== this.locationState.latitude ||
+      loc.longitude !== this.locationState.longitude ||
+      loc.locationServiceEnabled !== this.locationState.locationServiceEnabled;
+    const satsChanged: boolean = loc.satellites !== this.locationState.satellites;
+    const dopChanged: boolean = loc.hdop !== this.locationState.hdop ||
+      loc.pdop !== this.locationState.pdop ||
+      loc.vdop !== this.locationState.vdop ||
+      loc.fixModeLabel !== this.locationState.fixModeLabel ||
+      loc.ttffMs !== this.locationState.ttffMs;
+    const isLocationVisible: boolean = this.activeTab === AppTab.LOCATION || this.showNmeaSheet;
+    const now: number = Date.now();
+    if (coordsChanged) {
+      this.stopPendingLocationTimer();
+      this.pendingLocationState = null;
+      this.lastLocationEmitMs = now;
+      this.locationState = loc;
+      return;
+    }
+    if (!isLocationVisible) {
+      this.pendingLocationState = loc;
+      return;
+    }
+    if (satsChanged || dopChanged || now - this.lastLocationEmitMs >= 250) {
+      this.stopPendingLocationTimer();
+      this.pendingLocationState = null;
+      this.lastLocationEmitMs = now;
+      this.locationState = loc;
+    } else {
+      this.pendingLocationState = loc;
+      this.schedulePendingLocationFlush();
+    }
+  }
+
+  private hasDeviceStateChanged(a: DeviceTabState, b: DeviceTabState): boolean {
+    return a.hardware.storageUsedGb !== b.hardware.storageUsedGb ||
+      a.hardware.storageTotalGb !== b.hardware.storageTotalGb ||
+      a.hardware.screenResolution !== b.hardware.screenResolution ||
+      a.hardware.maxRefreshRateHz !== b.hardware.maxRefreshRateHz ||
+      a.hardware.brand !== b.hardware.brand ||
+      a.hardware.model !== b.hardware.model ||
+      a.battery.status !== b.battery.status ||
+      a.battery.health !== b.battery.health ||
+      a.battery.levelPercent !== b.battery.levelPercent ||
+      a.battery.voltageVolts !== b.battery.voltageVolts ||
+      a.battery.temperatureCelsius !== b.battery.temperatureCelsius ||
+      a.battery.nowCurrentMa !== b.battery.nowCurrentMa ||
+      a.battery.powerSource !== b.battery.powerSource ||
+      a.system.sdkApiVersion !== b.system.sdkApiVersion ||
+      a.system.distributionOSVersion !== b.system.distributionOSVersion;
+  }
+
   private startMonitoringAfterConsent(): void {
     if (!this.privacyAccepted) {
       return;
     }
     if (this.locationCollector === null) {
       this.locationCollector = new LocationGnssCollector((loc: LocationTabState) => {
-        if (!this.settings.isFrozen) {
-          this.locationState = loc;
-        }
+        this.applyIncomingLocation(loc);
       });
     }
     this.checkLocationPermission();
@@ -355,6 +490,7 @@ struct Index {
 
   onPageHide(): void {
     this.stopPollingTimer();
+    this.stopPendingLocationTimer();
     if (this.locationCollector !== null) {
       this.locationCollector.stop();
     }
@@ -362,6 +498,7 @@ struct Index {
 
   aboutToDisappear(): void {
     this.stopPollingTimer();
+    this.stopPendingLocationTimer();
     if (this.locationCollector !== null) {
       this.locationCollector.stop();
     }
@@ -488,12 +625,17 @@ struct Index {
     try {
       const filesDir: string = this.getFilesDir();
       const realDevice: DeviceTabState = this.deviceCollector.collect(filesDir);
-      const nextSlots: SimSlotState[] = await this.cellularCollector.collectSlots(this.simSlots);
-      const nextWifi: WifiTabState = await this.wifiCollector.collect(this.wifiState, this.hasLocationPermission);
+      const slotsPromise: Promise<SimSlotState[]> = this.cellularCollector.collectSlots(this.simSlots);
+      const wifiPromise: Promise<WifiTabState> = this.wifiCollector.collect(this.wifiState, this.hasLocationPermission);
+      wifiPromise.catch(() => this.wifiState);
+      const nextSlots: SimSlotState[] = await slotsPromise;
+      const nextWifi: WifiTabState = await wifiPromise;
       if (!this.settings.isFrozen && this.privacyAccepted) {
         this.simSlots = nextSlots;
         this.wifiState = nextWifi;
-        this.deviceState = realDevice;
+        if (this.hasDeviceStateChanged(this.deviceState, realDevice)) {
+          this.deviceState = realDevice;
+        }
         if (this.locationCollector !== null) {
           this.locationCollector.refreshLocationServiceEnabled();
         }
@@ -619,6 +761,10 @@ struct Index {
 
   private toggleFreeze(): void {
     const next: boolean = !this.settings.isFrozen;
+    if (next) {
+      this.stopPendingLocationTimer();
+      this.pendingLocationState = null;
+    }
     this.updateSettings(
       this.settings.refreshIntervalSec,
       this.settings.darkMode,
@@ -626,6 +772,9 @@ struct Index {
       next,
       this.settings.keepScreenOn
     );
+    if (!next) {
+      this.flushPendingLocationState();
+    }
     this.showToast(next ? '已锁定当前数据，便于截图查看' : '已恢复实时采样');
   }
 
@@ -704,6 +853,9 @@ struct Index {
   }
 
   private async handleExportTxt(): Promise<void> {
+    if (!this.settings.isFrozen) {
+      this.flushPendingLocationState();
+    }
     const report: string = OfflineExporter.buildFullTextReport(
       this.simSlots,
       this.wifiState,
@@ -727,6 +879,9 @@ struct Index {
   }
 
   private async handleCopyReport(): Promise<void> {
+    if (!this.settings.isFrozen) {
+      this.flushPendingLocationState();
+    }
     const report: string = OfflineExporter.buildFullTextReport(
       this.simSlots,
       this.wifiState,
@@ -739,6 +894,9 @@ struct Index {
   }
 
   private async handleCopyCoordinates(): Promise<void> {
+    if (!this.settings.isFrozen) {
+      this.flushPendingLocationState();
+    }
     if (this.locationState.longitude === null || this.locationState.latitude === null) {
       this.showToast('尚未获取到有效经纬度');
       return;
@@ -750,6 +908,9 @@ struct Index {
   }
 
   private async handleCopyNmea(): Promise<void> {
+    if (!this.settings.isFrozen) {
+      this.flushPendingLocationState();
+    }
     if (this.locationState.nmeaLogs.length === 0) {
       this.showToast('暂无 NMEA 报文可复制');
       return;
@@ -763,6 +924,8 @@ struct Index {
   }
 
   private handleClearNmea(): void {
+    this.stopPendingLocationTimer();
+    this.pendingLocationState = null;
     if (this.locationCollector !== null) {
       this.locationCollector.clearNmea();
     }
@@ -824,6 +987,19 @@ struct Index {
               .borderRadius(50)
               .backgroundColor(this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().subtleTile)
               .border({ width: 0.8, color: this.settings.refreshIntervalSec === sec ? this.palette().primary : this.palette().border })
+              .scale({ x: 1, y: 1 })
+              .opacity(1)
+              .stateStyles({
+                normal: {
+                  .scale({ x: 1, y: 1 })
+                  .opacity(1)
+                },
+                pressed: {
+                  .scale({ x: 0.94, y: 0.94 })
+                  .opacity(0.82)
+                }
+              })
+              .animation({ duration: 140, curve: Curve.EaseOut })
               .onClick(() => {
                 this.updateRefreshInterval(sec);
               })
@@ -858,6 +1034,19 @@ struct Index {
               .borderRadius(50)
               .backgroundColor(this.themeMode === mode ? this.palette().primary : this.palette().subtleTile)
               .border({ width: 0.8, color: this.themeMode === mode ? this.palette().primary : this.palette().border })
+              .scale({ x: 1, y: 1 })
+              .opacity(1)
+              .stateStyles({
+                normal: {
+                  .scale({ x: 1, y: 1 })
+                  .opacity(1)
+                },
+                pressed: {
+                  .scale({ x: 0.94, y: 0.94 })
+                  .opacity(0.82)
+                }
+              })
+              .animation({ duration: 140, curve: Curve.EaseOut })
               .onClick(() => {
                 this.setThemeMode(mode);
               })
@@ -954,6 +1143,19 @@ struct Index {
         .borderRadius(14)
         .backgroundColor(this.palette().subtleTile)
         .border({ width: 0.8, color: this.palette().border })
+        .scale({ x: 1, y: 1 })
+        .opacity(1)
+        .stateStyles({
+          normal: {
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+          },
+          pressed: {
+            .scale({ x: 0.98, y: 0.98 })
+            .opacity(0.84)
+          }
+        })
+        .animation({ duration: 140, curve: Curve.EaseOut })
         .onClick(() => {
           this.showSettingsSheet = false;
           this.showPrivacyDialog = true;
@@ -971,6 +1173,7 @@ struct Index {
       .padding({ left: 20, right: 20, top: 8, bottom: 28 })
     }
     .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
     .width('100%')
   }
 
@@ -1157,9 +1360,14 @@ struct Index {
       .borderRadius(22)
       .backgroundColor(this.palette().card)
       .border({ width: 1, color: this.palette().border })
+      .transition(
+        TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut })
+          .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+      )
     }
     .width('100%')
     .height('100%')
+    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
   @Builder
@@ -1310,9 +1518,14 @@ struct Index {
       .borderRadius(22)
       .backgroundColor(this.palette().card)
       .border({ width: 1, color: this.palette().border })
+      .transition(
+        TransitionEffect.OPACITY.animation({ duration: 200, curve: Curve.EaseOut })
+          .combine(TransitionEffect.scale({ x: 0.94, y: 0.94 }))
+      )
     }
     .width('100%')
     .height('100%')
+    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.EaseOut }))
   }
 
   build() {
@@ -1402,9 +1615,9 @@ struct Index {
           backgroundColor: this.palette().card
         })
 
-        // Main Tab Content Area
-        Column() {
-          if (this.activeTab === AppTab.CELLULAR) {
+        // Main Tab Content Area (persistent TabContent keeps scroll & Canvas alive for jank-free switching)
+        Tabs({ barPosition: BarPosition.End, index: this.activeTab, controller: this.tabsController }) {
+          TabContent() {
             CellularView({
               simSlots: this.simSlots,
               selectedSimSlot: this.selectedSimSlot,
@@ -1434,7 +1647,9 @@ struct Index {
                 this.requestLocationPermission();
               }
             })
-          } else if (this.activeTab === AppTab.WIFI) {
+          }
+
+          TabContent() {
             WifiView({
               wifi: this.wifiState,
               bandFilter: this.wifiBandFilter,
@@ -1469,7 +1684,9 @@ struct Index {
                 this.requestLocationPermission();
               }
             })
-          } else if (this.activeTab === AppTab.LOCATION) {
+          }
+
+          TabContent() {
             LocationView({
               location: this.locationState,
               usedOnlyFilter: this.locationUsedOnly,
@@ -1484,6 +1701,9 @@ struct Index {
                 this.locationChartMode = m;
               },
               onOpenNmea: () => {
+                if (!this.settings.isFrozen) {
+                  this.flushPendingLocationState();
+                }
                 this.showNmeaSheet = true;
               },
               onCopyCoordinates: () => {
@@ -1493,15 +1713,23 @@ struct Index {
                 this.requestLocationPermission();
               }
             })
-          } else {
+          }
+
+          TabContent() {
             DeviceView({
               device: this.deviceState,
               darkMode: this.settings.darkMode
             })
           }
         }
+        .barHeight(0)
+        .scrollable(false)
+        .animationDuration(200)
         .layoutWeight(1)
         .width('100%')
+        .onChange((idx: number) => {
+          this.switchTab(this.tabFromIndex(idx), false);
+        })
 
         // Bottom Navigation Bar
         Column() {
@@ -1513,7 +1741,7 @@ struct Index {
               active: this.activeTab === AppTab.CELLULAR,
               darkMode: this.settings.darkMode,
               onTap: () => {
-                this.activeTab = AppTab.CELLULAR;
+                this.switchTab(AppTab.CELLULAR);
               }
             }).layoutWeight(1)
             BottomTabButton({
@@ -1522,7 +1750,7 @@ struct Index {
               active: this.activeTab === AppTab.WIFI,
               darkMode: this.settings.darkMode,
               onTap: () => {
-                this.activeTab = AppTab.WIFI;
+                this.switchTab(AppTab.WIFI);
               }
             }).layoutWeight(1)
             BottomTabButton({
@@ -1531,7 +1759,7 @@ struct Index {
               active: this.activeTab === AppTab.LOCATION,
               darkMode: this.settings.darkMode,
               onTap: () => {
-                this.activeTab = AppTab.LOCATION;
+                this.switchTab(AppTab.LOCATION);
               }
             }).layoutWeight(1)
             BottomTabButton({
@@ -1540,7 +1768,7 @@ struct Index {
               active: this.activeTab === AppTab.DEVICE,
               darkMode: this.settings.darkMode,
               onTap: () => {
-                this.activeTab = AppTab.DEVICE;
+                this.switchTab(AppTab.DEVICE);
               }
             }).layoutWeight(1)
           }

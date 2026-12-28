@@ -46,6 +46,19 @@ struct SignalSelectorTile {
       width: this.selected ? 1.5 : 0.8,
       color: this.selected ? this.palette().primary : this.palette().border
     })
+    .scale({ x: 1, y: 1 })
+    .opacity(1)
+    .stateStyles({
+      normal: {
+        .scale({ x: 1, y: 1 })
+        .opacity(1)
+      },
+      pressed: {
+        .scale({ x: 0.96, y: 0.96 })
+        .opacity(0.86)
+      }
+    })
+    .animation({ duration: 150, curve: Curve.EaseOut })
     .onClick(() => {
       this.onSelect();
     })
@@ -198,6 +211,19 @@ export struct CellularView {
             .padding({ top: 9, bottom: 9, left: 10, right: 10 })
             .borderRadius(13)
             .backgroundColor(this.selectedSimSlot === slot.slotIndex ? this.palette().primary : Color.Transparent)
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+            .stateStyles({
+              normal: {
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+              },
+              pressed: {
+                .scale({ x: 0.96, y: 0.96 })
+                .opacity(0.84)
+              }
+            })
+            .animation({ duration: 150, curve: Curve.EaseOut })
             .onClick(() => {
               this.onSelectSlot(slot.slotIndex);
             })
@@ -429,6 +455,19 @@ export struct CellularView {
             .padding({ left: 11, right: 11, top: 4, bottom: 4 })
             .borderRadius(50)
             .backgroundColor(this.palette().primarySoft)
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+            .stateStyles({
+              normal: {
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+              },
+              pressed: {
+                .scale({ x: 0.94, y: 0.94 })
+                .opacity(0.82)
+              }
+            })
+            .animation({ duration: 140, curve: Curve.EaseOut })
             .onClick(() => {
               this.onShowMetricGuide();
             })
@@ -617,6 +656,7 @@ export struct CellularView {
       .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     }
     .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')
   }

@@ -155,6 +155,19 @@ export struct FreshPillChip {
     .borderRadius(50)
     .backgroundColor(this.selected ? this.palette().primary : this.palette().subtleTile)
     .border({ width: 0.8, color: this.selected ? this.palette().primary : this.palette().border })
+    .scale({ x: 1, y: 1 })
+    .opacity(1)
+    .stateStyles({
+      normal: {
+        .scale({ x: 1, y: 1 })
+        .opacity(1)
+      },
+      pressed: {
+        .scale({ x: 0.94, y: 0.94 })
+        .opacity(0.82)
+      }
+    })
+    .animation({ duration: 140, curve: Curve.EaseOut })
     .onClick(() => {
       this.onTap();
     })

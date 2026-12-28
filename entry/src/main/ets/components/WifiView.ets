@@ -196,6 +196,19 @@ export struct WifiView {
             .padding({ left: 12, right: 12, top: 4, bottom: 4 })
             .borderRadius(50)
             .backgroundColor(this.palette().primary)
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+            .stateStyles({
+              normal: {
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+              },
+              pressed: {
+                .scale({ x: 0.94, y: 0.94 })
+                .opacity(0.82)
+              }
+            })
+            .animation({ duration: 140, curve: Curve.EaseOut })
             .onClick(() => {
               this.onRequestPermission();
             })
@@ -485,6 +498,7 @@ export struct WifiView {
                         .height(4)
                         .borderRadius(2)
                         .backgroundColor(this.ratingFg(item.score))
+                        .animation({ duration: 220, curve: Curve.EaseOut })
                     }
                     .width('100%')
                   }
@@ -494,6 +508,7 @@ export struct WifiView {
                   .borderRadius(12)
                   .backgroundColor(this.ratingBg(item.score))
                   .border({ width: item.recommended ? 1 : 0.6, color: item.recommended ? this.ratingFg(item.score) : this.palette().divider })
+                  .animation({ duration: 180, curve: Curve.EaseOut })
                 }, (item: ChannelRating) => `cr_${item.band}_${item.channel}_${item.score}_${item.recommended}_${item.apCount}_${this.darkMode}`)
               }
               .width('100%')
@@ -536,6 +551,19 @@ export struct WifiView {
               .margin({ right: 6, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(this.palette().primarySoft)
+              .scale({ x: 1, y: 1 })
+              .opacity(1)
+              .stateStyles({
+                normal: {
+                  .scale({ x: 1, y: 1 })
+                  .opacity(1)
+                },
+                pressed: {
+                  .scale({ x: 0.94, y: 0.94 })
+                  .opacity(0.82)
+                }
+              })
+              .animation({ duration: 140, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onRefreshScan();
               })
@@ -590,6 +618,19 @@ export struct WifiView {
                   .justifyContent(FlexAlign.Center)
                   .alignItems(VerticalAlign.Center)
                   .borderRadius(16)
+                  .scale({ x: 1, y: 1 })
+                  .opacity(1)
+                  .stateStyles({
+                    normal: {
+                      .scale({ x: 1, y: 1 })
+                      .opacity(1)
+                    },
+                    pressed: {
+                      .scale({ x: 0.9, y: 0.9 })
+                      .opacity(0.75)
+                    }
+                  })
+                  .animation({ duration: 120, curve: Curve.EaseOut })
                   .onClick(() => {
                     this.onSearchQueryChange('');
                   })
@@ -777,6 +818,7 @@ export struct WifiView {
       .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     }
     .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')
   }

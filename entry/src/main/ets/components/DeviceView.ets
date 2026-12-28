@@ -130,6 +130,7 @@ export struct DeviceView {
                 .height(8)
                 .borderRadius(4)
                 .backgroundColor(this.palette().primary)
+                .animation({ duration: 220, curve: Curve.EaseOut })
             }
             .width('100%')
           }
@@ -276,6 +277,7 @@ export struct DeviceView {
       .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     }
     .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')
   }

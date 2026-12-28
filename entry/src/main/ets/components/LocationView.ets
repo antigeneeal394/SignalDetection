@@ -131,6 +131,19 @@ export struct LocationView {
             .padding({ left: 12, right: 12, top: 4, bottom: 4 })
             .borderRadius(50)
             .backgroundColor(this.palette().primary)
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+            .stateStyles({
+              normal: {
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+              },
+              pressed: {
+                .scale({ x: 0.94, y: 0.94 })
+                .opacity(0.82)
+              }
+            })
+            .animation({ duration: 140, curve: Curve.EaseOut })
             .onClick(() => {
               this.onRequestPermission();
             })
@@ -177,6 +190,19 @@ export struct LocationView {
                 .borderRadius(8)
                 .backgroundColor(this.palette().subtleTile)
                 .border({ width: 0.8, color: this.palette().border })
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+                .stateStyles({
+                  normal: {
+                    .scale({ x: 1, y: 1 })
+                    .opacity(1)
+                  },
+                  pressed: {
+                    .scale({ x: 0.94, y: 0.94 })
+                    .opacity(0.82)
+                  }
+                })
+                .animation({ duration: 140, curve: Curve.EaseOut })
                 .onClick(() => {
                   this.onCopyCoordinates();
                 })
@@ -345,6 +371,19 @@ export struct LocationView {
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(50)
             .backgroundColor(this.chartMode === LocationChartMode.SKYPLOT ? this.palette().primary : this.palette().subtleTile)
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+            .stateStyles({
+              normal: {
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+              },
+              pressed: {
+                .scale({ x: 0.96, y: 0.96 })
+                .opacity(0.84)
+              }
+            })
+            .animation({ duration: 150, curve: Curve.EaseOut })
             .onClick(() => {
               this.onSelectChartMode(LocationChartMode.SKYPLOT);
             })
@@ -363,6 +402,19 @@ export struct LocationView {
             .padding({ left: 10, right: 10, top: 4, bottom: 4 })
             .borderRadius(50)
             .backgroundColor(this.chartMode === LocationChartMode.BAR ? this.palette().primary : this.palette().subtleTile)
+            .scale({ x: 1, y: 1 })
+            .opacity(1)
+            .stateStyles({
+              normal: {
+                .scale({ x: 1, y: 1 })
+                .opacity(1)
+              },
+              pressed: {
+                .scale({ x: 0.96, y: 0.96 })
+                .opacity(0.84)
+              }
+            })
+            .animation({ duration: 150, curve: Curve.EaseOut })
             .onClick(() => {
               this.onSelectChartMode(LocationChartMode.BAR);
             })
@@ -390,17 +442,24 @@ export struct LocationView {
           }
           .width('100%')
 
-          if (this.chartMode === LocationChartMode.SKYPLOT) {
+          Column() {
             SatelliteSkyPlotCanvas({
               satellites: this.location.satellites,
               darkMode: this.darkMode
             })
-          } else {
+              .visibility(this.chartMode === LocationChartMode.SKYPLOT ? Visibility.Visible : Visibility.None)
+              .opacity(this.chartMode === LocationChartMode.SKYPLOT ? 1 : 0)
+              .animation({ duration: 160, curve: Curve.EaseOut })
+
             SatelliteBarChartCanvas({
               satellites: this.location.satellites,
               darkMode: this.darkMode
             })
+              .visibility(this.chartMode === LocationChartMode.BAR ? Visibility.Visible : Visibility.None)
+              .opacity(this.chartMode === LocationChartMode.BAR ? 1 : 0)
+              .animation({ duration: 160, curve: Curve.EaseOut })
           }
+          .width('100%')
         }
         .width('100%')
         .padding(16)
@@ -432,6 +491,19 @@ export struct LocationView {
               .margin({ right: 6, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(!this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
+              .scale({ x: 1, y: 1 })
+              .opacity(1)
+              .stateStyles({
+                normal: {
+                  .scale({ x: 1, y: 1 })
+                  .opacity(1)
+                },
+                pressed: {
+                  .scale({ x: 0.94, y: 0.94 })
+                  .opacity(0.82)
+                }
+              })
+              .animation({ duration: 140, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onToggleUsedOnly(false);
               })
@@ -449,6 +521,19 @@ export struct LocationView {
               .margin({ right: 6, bottom: 4 })
               .borderRadius(50)
               .backgroundColor(this.usedOnlyFilter ? this.palette().primary : this.palette().subtleTile)
+              .scale({ x: 1, y: 1 })
+              .opacity(1)
+              .stateStyles({
+                normal: {
+                  .scale({ x: 1, y: 1 })
+                  .opacity(1)
+                },
+                pressed: {
+                  .scale({ x: 0.94, y: 0.94 })
+                  .opacity(0.82)
+                }
+              })
+              .animation({ duration: 140, curve: Curve.EaseOut })
               .onClick(() => {
                 this.onToggleUsedOnly(true);
               })
@@ -559,6 +644,7 @@ export struct LocationView {
       .padding({ left: 16, right: 16, top: 12, bottom: 12 })
     }
     .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
     .width('100%')
     .height('100%')
   }
