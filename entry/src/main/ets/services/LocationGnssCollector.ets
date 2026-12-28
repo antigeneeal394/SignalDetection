@@ -6,6 +6,7 @@ import {
   NmeaEntry,
   SatelliteInfo
 } from '../model/SignalModels';
+import { NmeaFixInfo, SignalConverters } from '../utils/SignalConverters';
 
 export type LocationUpdateHandler = (state: LocationTabState) => void;
 
@@ -16,10 +17,11 @@ export class LocationGnssCollector {
   private currentState: LocationTabState = createEmptyLocationState();
   private onUpdate: LocationUpdateHandler;
   private started: boolean = false;
+  private listenStartedAtMs: number = 0;
 
   private readonly locationCallback: (loc: geoLocationManager.Location) => void =
     (loc: geoLocationManager.Location): void => {
-      this.applyLocation(loc);
+      this.applyLocation(loc, true);
     };
 
   private readonly satelliteCallback: (status: geoLocationManager.SatelliteStatusInfo) => void =
@@ -38,7 +40,28 @@ export class LocationGnssCollector {
     if (nextLogs.length > 120) {
       nextLogs = nextLogs.slice(nextLogs.length - 120);
     }
-    this.currentState = this.copyStateWithLogs(nextLogs);
+
+    let nextHdop: number | null = this.currentState.hdop;
+    let nextPdop: number | null = this.currentState.pdop;
+    let nextVdop: number | null = this.currentState.vdop;
+    let nextFixMode: string = this.currentState.fixModeLabel;
+    const parsed: NmeaFixInfo | null = SignalConverters.parseNmeaFixInfo(trimmed);
+    if (parsed !== null) {
+      if (parsed.hdop !== null) {
+        nextHdop = parsed.hdop;
+      }
+      if (parsed.pdop !== null) {
+        nextPdop = parsed.pdop;
+      }
+      if (parsed.vdop !== null) {
+        nextVdop = parsed.vdop;
+      }
+      if (parsed.fixModeLabel !== '-') {
+        nextFixMode = parsed.fixModeLabel;
+      }
+    }
+
+    this.currentState = this.copyStateWithLogs(nextLogs, nextHdop, nextPdop, nextVdop, nextFixMode);
     this.onUpdate(this.currentState);
   };
 
@@ -59,11 +82,14 @@ export class LocationGnssCollector {
       return;
     }
     this.started = true;
+    if (this.currentState.ttffMs === null) {
+      this.listenStartedAtMs = Date.now();
+    }
     this.syncLocationServiceEnabled(true);
 
     try {
       const lastLoc: geoLocationManager.Location = geoLocationManager.getLastLocation();
-      this.applyLocation(lastLoc);
+      this.applyLocation(lastLoc, false);
     } catch (_err) {
       // No cached fix yet
     }
@@ -96,6 +122,9 @@ export class LocationGnssCollector {
       return;
     }
     this.started = false;
+    if (this.currentState.ttffMs === null) {
+      this.listenStartedAtMs = 0;
+    }
     try {
       geoLocationManager.off('locationChange', this.locationCallback);
     } catch (_err) {
@@ -114,7 +143,13 @@ export class LocationGnssCollector {
   }
 
   clearNmea(): void {
-    this.currentState = this.copyStateWithLogs([]);
+    this.currentState = this.copyStateWithLogs(
+      [],
+      this.currentState.hdop,
+      this.currentState.pdop,
+      this.currentState.vdop,
+      this.currentState.fixModeLabel
+    );
     this.onUpdate(this.currentState);
   }
 
@@ -125,48 +160,63 @@ export class LocationGnssCollector {
   private syncLocationServiceEnabled(forceEmit: boolean): void {
     const enabled: boolean = this.checkLocationEnabled();
     if (forceEmit || enabled !== this.currentState.locationServiceEnabled) {
-      this.currentState = {
-        coordinateType: this.currentState.coordinateType,
-        longitude: this.currentState.longitude,
-        latitude: this.currentState.latitude,
-        provider: this.currentState.provider,
-        accuracyMeters: this.currentState.accuracyMeters,
-        altitudeMeters: this.currentState.altitudeMeters,
-        bearingDeg: this.currentState.bearingDeg,
-        speedMps: this.currentState.speedMps,
-        gnssHardware: this.currentState.gnssHardware,
-        fixTimestampMs: this.currentState.fixTimestampMs,
-        locationServiceEnabled: enabled,
-        satellites: this.currentState.satellites,
-        nmeaLogs: this.currentState.nmeaLogs
-      };
+      this.currentState = this.buildState(
+        this.currentState.coordinateType,
+        this.currentState.longitude,
+        this.currentState.latitude,
+        this.currentState.provider,
+        this.currentState.accuracyMeters,
+        this.currentState.altitudeMeters,
+        this.currentState.bearingDeg,
+        this.currentState.speedMps,
+        this.currentState.gnssHardware,
+        this.currentState.fixTimestampMs,
+        this.currentState.hdop,
+        this.currentState.pdop,
+        this.currentState.vdop,
+        this.currentState.fixModeLabel,
+        this.currentState.ttffMs,
+        enabled,
+        this.currentState.satellites,
+        this.currentState.nmeaLogs
+      );
       this.onUpdate(this.currentState);
     }
   }
 
-  private applyLocation(loc: geoLocationManager.Location): void {
+  private applyLocation(loc: geoLocationManager.Location, isLiveFix: boolean): void {
     if (!Number.isFinite(loc.longitude) || !Number.isFinite(loc.latitude)) {
       return;
     }
+    const now: number = Date.now();
     const accuracy: number | null = Number.isFinite(loc.accuracy) && loc.accuracy >= 0 ? loc.accuracy : null;
     const altitude: number | null = Number.isFinite(loc.altitude) ? loc.altitude : null;
     const bearing: number | null = Number.isFinite(loc.direction) ? loc.direction : null;
     const speed: number | null = Number.isFinite(loc.speed) && loc.speed >= 0 ? loc.speed : null;
-    this.currentState = {
-      coordinateType: 'WGS-84',
-      longitude: loc.longitude,
-      latitude: loc.latitude,
-      provider: 'GNSS / 融合定位',
-      accuracyMeters: accuracy,
-      altitudeMeters: altitude,
-      bearingDeg: bearing,
-      speedMps: speed,
-      gnssHardware: 'HarmonyOS GNSS',
-      fixTimestampMs: loc.timeStamp > 0 ? loc.timeStamp : Date.now(),
-      locationServiceEnabled: this.checkLocationEnabled(),
-      satellites: this.currentState.satellites,
-      nmeaLogs: this.currentState.nmeaLogs
-    };
+    let nextTtffMs: number | null = this.currentState.ttffMs;
+    if (isLiveFix && nextTtffMs === null && this.listenStartedAtMs > 0) {
+      nextTtffMs = Math.max(0, now - this.listenStartedAtMs);
+    }
+    this.currentState = this.buildState(
+      'WGS-84',
+      loc.longitude,
+      loc.latitude,
+      'GNSS / 融合定位',
+      accuracy,
+      altitude,
+      bearing,
+      speed,
+      'HarmonyOS GNSS',
+      loc.timeStamp > 0 ? loc.timeStamp : now,
+      this.currentState.hdop,
+      this.currentState.pdop,
+      this.currentState.vdop,
+      this.currentState.fixModeLabel,
+      nextTtffMs,
+      this.checkLocationEnabled(),
+      this.currentState.satellites,
+      this.currentState.nmeaLogs
+    );
     this.onUpdate(this.currentState);
   }
 
@@ -231,39 +281,97 @@ export class LocationGnssCollector {
       return a.svid - b.svid;
     });
 
-    this.currentState = {
-      coordinateType: this.currentState.coordinateType,
-      longitude: this.currentState.longitude,
-      latitude: this.currentState.latitude,
-      provider: this.currentState.provider,
-      accuracyMeters: this.currentState.accuracyMeters,
-      altitudeMeters: this.currentState.altitudeMeters,
-      bearingDeg: this.currentState.bearingDeg,
-      speedMps: this.currentState.speedMps,
-      gnssHardware: this.currentState.gnssHardware,
-      fixTimestampMs: this.currentState.fixTimestampMs,
-      locationServiceEnabled: this.checkLocationEnabled(),
-      satellites: list,
-      nmeaLogs: this.currentState.nmeaLogs
-    };
+    this.currentState = this.buildState(
+      this.currentState.coordinateType,
+      this.currentState.longitude,
+      this.currentState.latitude,
+      this.currentState.provider,
+      this.currentState.accuracyMeters,
+      this.currentState.altitudeMeters,
+      this.currentState.bearingDeg,
+      this.currentState.speedMps,
+      this.currentState.gnssHardware,
+      this.currentState.fixTimestampMs,
+      this.currentState.hdop,
+      this.currentState.pdop,
+      this.currentState.vdop,
+      this.currentState.fixModeLabel,
+      this.currentState.ttffMs,
+      this.checkLocationEnabled(),
+      list,
+      this.currentState.nmeaLogs
+    );
     this.onUpdate(this.currentState);
   }
 
-  private copyStateWithLogs(logs: NmeaEntry[]): LocationTabState {
+  private copyStateWithLogs(
+    logs: NmeaEntry[],
+    hdop: number | null,
+    pdop: number | null,
+    vdop: number | null,
+    fixModeLabel: string
+  ): LocationTabState {
+    return this.buildState(
+      this.currentState.coordinateType,
+      this.currentState.longitude,
+      this.currentState.latitude,
+      this.currentState.provider,
+      this.currentState.accuracyMeters,
+      this.currentState.altitudeMeters,
+      this.currentState.bearingDeg,
+      this.currentState.speedMps,
+      this.currentState.gnssHardware,
+      this.currentState.fixTimestampMs,
+      hdop,
+      pdop,
+      vdop,
+      fixModeLabel,
+      this.currentState.ttffMs,
+      this.currentState.locationServiceEnabled,
+      this.currentState.satellites,
+      logs
+    );
+  }
+
+  private buildState(
+    coordinateType: string,
+    longitude: number | null,
+    latitude: number | null,
+    provider: string,
+    accuracyMeters: number | null,
+    altitudeMeters: number | null,
+    bearingDeg: number | null,
+    speedMps: number | null,
+    gnssHardware: string,
+    fixTimestampMs: number | null,
+    hdop: number | null,
+    pdop: number | null,
+    vdop: number | null,
+    fixModeLabel: string,
+    ttffMs: number | null,
+    locationServiceEnabled: boolean,
+    satellites: SatelliteInfo[],
+    nmeaLogs: NmeaEntry[]
+  ): LocationTabState {
     return {
-      coordinateType: this.currentState.coordinateType,
-      longitude: this.currentState.longitude,
-      latitude: this.currentState.latitude,
-      provider: this.currentState.provider,
-      accuracyMeters: this.currentState.accuracyMeters,
-      altitudeMeters: this.currentState.altitudeMeters,
-      bearingDeg: this.currentState.bearingDeg,
-      speedMps: this.currentState.speedMps,
-      gnssHardware: this.currentState.gnssHardware,
-      fixTimestampMs: this.currentState.fixTimestampMs,
-      locationServiceEnabled: this.currentState.locationServiceEnabled,
-      satellites: this.currentState.satellites,
-      nmeaLogs: logs
+      coordinateType: coordinateType,
+      longitude: longitude,
+      latitude: latitude,
+      provider: provider,
+      accuracyMeters: accuracyMeters,
+      altitudeMeters: altitudeMeters,
+      bearingDeg: bearingDeg,
+      speedMps: speedMps,
+      gnssHardware: gnssHardware,
+      fixTimestampMs: fixTimestampMs,
+      hdop: hdop,
+      pdop: pdop,
+      vdop: vdop,
+      fixModeLabel: fixModeLabel,
+      ttffMs: ttffMs,
+      locationServiceEnabled: locationServiceEnabled,
+      satellites: satellites,
+      nmeaLogs: nmeaLogs
     };
   }
 

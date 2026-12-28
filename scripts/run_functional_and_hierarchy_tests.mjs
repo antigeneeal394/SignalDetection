@@ -350,7 +350,7 @@ export const picker = {
   ];
 
   // Collect interface/type names across staged modules so Node type-stripping uses `import type`
-  const typeOnlyNames = new Set(['LocationUpdateHandler']);
+  const typeOnlyNames = new Set(['LocationUpdateHandler', 'NmeaFixInfo', 'SeriesStats', 'ChannelRating']);
   const rawMap = new Map();
   for (const rel of etsToStage) {
     const src = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
@@ -421,6 +421,7 @@ function createMockCanvasCtx(width = 360, height = 200) {
     clearRect(x, y, w, h) { checkNums('clearRect', [x, y, w, h]); },
     beginPath() { ops.push('beginPath'); },
     closePath() { ops.push('closePath'); },
+    rect(x, y, w, h) { checkNums('rect', [x, y, w, h]); },
     moveTo(x, y) { checkNums('moveTo', [x, y]); },
     lineTo(x, y) { checkNums('lineTo', [x, y]); },
     bezierCurveTo(a, b, c, d, e, f) { checkNums('bezierCurveTo', [a, b, c, d, e, f]); },
@@ -456,7 +457,7 @@ function runCanvasDraw(relPath, stateProps, width, height) {
   const classCode = `
 import { FreshTheme } from './entry/src/main/ets/theme/FreshTheme.ts';
 import { SignalConverters } from './entry/src/main/ets/utils/SignalConverters.ts';
-import { WifiBandFilter } from './entry/src/main/ets/model/SignalModels.ts';
+import { GnssConstellation, WifiBandFilter } from './entry/src/main/ets/model/SignalModels.ts';
 import type { WifiAccessPoint, SatelliteInfo } from './entry/src/main/ets/model/SignalModels.ts';
 import type { FreshPalette } from './entry/src/main/ets/theme/FreshTheme.ts';
 export class CanvasRunner {
@@ -761,6 +762,7 @@ try {
       assert.equal(mocks.loc.listeners.satelliteStatusChange.length, 1);
       assert.equal(mocks.loc.listeners.nmeaMessage.length, 1);
       assert.equal(latest.latitude, 39.908);
+      assert.equal(latest.ttffMs, null, 'Cached getLastLocation must NOT set ttffMs');
 
       // NaN coordinates must be rejected; negative accuracy/speed & NaN altitude/direction must sanitize to null
       mocks.loc.listeners.locationChange[0]({ longitude: Number.NaN, latitude: 39.9, accuracy: 3, altitude: 10, direction: 0, speed: 0, timeStamp: 1700000000001 });
@@ -771,8 +773,11 @@ try {
       assert.equal(latest.altitudeMeters, null);
       assert.equal(latest.bearingDeg, null);
       assert.equal(latest.speedMps, null);
+      assert.ok(typeof latest.ttffMs === 'number' && latest.ttffMs >= 0, 'First live locationChange must set ttffMs >= 0');
+      const recordedTtff = latest.ttffMs;
       // Restore original fix for remaining assertions
       mocks.loc.listeners.locationChange[0](mocks.loc.lastLoc);
+      assert.equal(latest.ttffMs, recordedTtff, 'Subsequent live fixes must keep original TTFF');
 
       // Satellite bitmasks: 0b0111 = ephemeris(1) + almanac(2) + usedInFix(4), 0b0010 = almanac only
       // Strong cn0 (38) WITHOUT bit 4 MUST have usedInFix=false (never fabricated!)
@@ -802,9 +807,29 @@ try {
       assert.equal(latest.satellites[2].azimuthDeg, 350);
       assert.equal(latest.satellites[2].carrierFrequencyMhz, null);
 
-      // NMEA blank trim, cap at 120, and clearNmea keeps satellites/fix
+      // NMEA blank trim, checksum-verified DOP/fixMode parsing, cap at 120, and clearNmea keeps satellites/fix/DOP/TTFF
+      const nmeaSign = (body) => {
+        let x = 0;
+        for (let i = 1; i < body.length; i++) x ^= body.charCodeAt(i);
+        return `${body}*${x.toString(16).toUpperCase().padStart(2, '0')}`;
+      };
       mocks.loc.listeners.nmeaMessage[0]('   ');
       assert.equal(latest.nmeaLogs.length, 0);
+      mocks.loc.listeners.nmeaMessage[0](nmeaSign('$GNGSA,A,3,01,06,11,,,,,,,,,,2.3,1.4,1.8,1'));
+      assert.equal(latest.fixModeLabel, '3D 定位');
+      assert.equal(latest.pdop, 2.3);
+      assert.equal(latest.hdop, 1.4);
+      assert.equal(latest.vdop, 1.8);
+      // Bad checksum must be logged in nmeaLogs without overwriting DOP/fixMode
+      mocks.loc.listeners.nmeaMessage[0]('$GNGSA,A,1,,,,,,,,,,,,,9.9,9.9,9.9*00');
+      assert.equal(latest.fixModeLabel, '3D 定位', 'Corrupted NMEA checksum must not overwrite fixModeLabel');
+      assert.equal(latest.hdop, 1.4, 'Corrupted NMEA checksum must not overwrite HDOP');
+      // Valid GGA updates HDOP only, preserving PDOP/VDOP/fixModeLabel
+      mocks.loc.listeners.nmeaMessage[0](nmeaSign('$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,'));
+      assert.equal(latest.hdop, 0.9);
+      assert.equal(latest.pdop, 2.3);
+      assert.equal(latest.vdop, 1.8);
+      assert.equal(latest.fixModeLabel, '3D 定位');
       for (let i = 0; i < 130; i++) {
         mocks.loc.listeners.nmeaMessage[0](`$GNGGA,${i}`);
       }
@@ -815,6 +840,11 @@ try {
       assert.equal(latest.nmeaLogs.length, 0);
       assert.equal(latest.satellites.length, 3);
       assert.equal(latest.latitude, 39.908);
+      assert.equal(latest.fixModeLabel, '3D 定位');
+      assert.equal(latest.hdop, 0.9);
+      assert.equal(latest.pdop, 2.3);
+      assert.equal(latest.vdop, 1.8);
+      assert.equal(latest.ttffMs, recordedTtff);
 
       // Fallback SVID inference when satelliteConstellation is undefined
       mocks.loc.listeners.satelliteStatusChange[0]({
@@ -847,12 +877,17 @@ try {
       coldCollector.start();
       assert.ok(coldLatest !== null, 'start() must emit initial locationServiceEnabled state even without cached fix');
       assert.equal(coldLatest.locationServiceEnabled, false, 'Cold start with Location OFF must emit false');
+      assert.equal(coldLatest.ttffMs, null);
       coldCollector.stop();
 
-      // Resume after toggling Location ON with no cached fix must also emit true in start()
+      // Resume after toggling Location ON with no cached fix must also emit true and measure fresh TTFF
       mocks.loc.enabled = true;
       coldCollector.start();
       assert.equal(coldLatest.locationServiceEnabled, true, 'Resume with Location ON must emit true');
+      mocks.loc.listeners.locationChange[mocks.loc.listeners.locationChange.length - 1]({
+        longitude: 120.1, latitude: 30.2, accuracy: 6, altitude: 10, direction: 0, speed: 0, timeStamp: Date.now()
+      });
+      assert.ok(typeof coldLatest.ttffMs === 'number' && coldLatest.ttffMs >= 0, 'Restarted collector must still record TTFF on first live fix');
       coldCollector.stop();
 
       collector.stop();
@@ -1097,6 +1132,34 @@ try {
       const satOpsLight = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: false }, 250, 250);
       const satOpsDark = await runCanvasDraw('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets', { satellites: sats, darkMode: true }, 250, 250);
       assert.ok(satOpsLight.includes('fillText') && satOpsDark.includes('fillText'));
+
+      // SatelliteBarChartCanvas (0x0, empty, 1 sat, 30 sats incl. NaN, dark/light, widths 200/320/480)
+      let barOps = await runCanvasDraw('entry/src/main/ets/components/SatelliteBarChartCanvas.ets', { satellites: [] }, 0, 0);
+      assert.equal(barOps.length, 0);
+      barOps = await runCanvasDraw('entry/src/main/ets/components/SatelliteBarChartCanvas.ets', { satellites: [] }, 320, 190);
+      assert.ok(barOps.includes('fillText'));
+      barOps = await runCanvasDraw('entry/src/main/ets/components/SatelliteBarChartCanvas.ets', { satellites: [sats[0]], darkMode: true }, 320, 190);
+      assert.ok(barOps.includes('rect') && barOps.includes('fill'));
+      const manySats = [];
+      for (let i = 0; i < 30; i++) {
+        manySats.push({
+          svid: 1 + i,
+          constellation: i % 3 === 0 ? GnssConstellation.GPS : (i % 3 === 1 ? GnssConstellation.BEIDOU : GnssConstellation.GALILEO),
+          azimuthDeg: (i * 23) % 360,
+          elevationDeg: 10 + (i * 7) % 75,
+          cn0DbHz: i === 5 ? Number.NaN : 18 + (i % 30),
+          carrierFrequencyMhz: 1575.42,
+          hasAlmanac: true,
+          hasEphemeris: true,
+          usedInFix: i % 2 === 0
+        });
+      }
+      for (const w of [200, 320, 480]) {
+        for (const dark of [false, true]) {
+          barOps = await runCanvasDraw('entry/src/main/ets/components/SatelliteBarChartCanvas.ets', { satellites: manySats, darkMode: dark }, w, 190);
+          assert.ok(barOps.includes('rect') && barOps.includes('stroke') && barOps.includes('fillText'));
+        }
+      }
     });
   });
 
@@ -1129,6 +1192,7 @@ const AppTab = { CELLULAR: 0, WIFI: 1, LOCATION: 2, DEVICE: 3 };
 const CellularMetricType = { RSRP: 'RSRP' };
 const WifiBandFilter = { ALL: 'ALL' };
 const WifiListMode = { AP: 'AP' };
+const LocationChartMode = { SKYPLOT: 'SKY', BAR: 'BAR' };
 const PersistentStorage = { persistProp(_k: string, _v: any) {} };
 const bundleManager = { BundleFlag: { GET_BUNDLE_INFO_WITH_APPLICATION: 1 }, getBundleInfoForSelfSync() { return { appInfo: { accessTokenId: 1 } }; } };
 const abilityAccessCtrl = {
@@ -1228,11 +1292,13 @@ ${body}
       app.showSettingsSheet = true;
       app.showNmeaSheet = true;
       app.showMetricGuide = true;
+      app.wifiSearchQuery = 'Office';
       app.withdrawPrivacyConsentAndExit();
       releaseSlots([createEmptySimSlot(0), createEmptySimSlot(1)].map((s) => ({ ...s, carrierName: 'LeakedAfterWithdraw' })));
       await pendingSample;
       assert.equal(app.privacyAccepted, false);
       assert.equal(app.hasLocationPermission, false);
+      assert.equal(app.wifiSearchQuery, '', 'withdrawPrivacyConsentAndExit must clear wifiSearchQuery');
       assert.equal(app.showSettingsSheet, false);
       assert.equal(app.showNmeaSheet, false);
       assert.equal(app.showMetricGuide, false);
@@ -1362,6 +1428,11 @@ ${body}
       assert.equal(mocks.exp.pasteData, null);
       app.locationState = {
         ...app.locationState,
+        hdop: 1.1,
+        pdop: 2.2,
+        vdop: 1.6,
+        fixModeLabel: '3D 定位',
+        ttffMs: 1800,
         nmeaLogs: [
           { timestampMs: 1000, sentence: '$GNGGA,1' },
           { timestampMs: 1000, sentence: '$GNRMC,2' }
@@ -1371,6 +1442,11 @@ ${body}
       assert.equal(mocks.exp.pasteData.text, '$GNGGA,1\n$GNRMC,2');
       app.handleClearNmea();
       assert.equal(app.locationState.nmeaLogs.length, 0);
+      assert.equal(app.locationState.hdop, 1.1);
+      assert.equal(app.locationState.pdop, 2.2);
+      assert.equal(app.locationState.vdop, 1.6);
+      assert.equal(app.locationState.fixModeLabel, '3D 定位');
+      assert.equal(app.locationState.ttffMs, 1800);
       assert.equal(t.locClearCalls, 1);
     });
 
@@ -1382,6 +1458,7 @@ ${body}
       const locSrc = read('entry/src/main/ets/components/LocationView.ets');
       const devSrc = read('entry/src/main/ets/components/DeviceView.ets');
       const skySrc = read('entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets');
+      const barSrc = read('entry/src/main/ets/components/SatelliteBarChartCanvas.ets');
       const chSrc = read('entry/src/main/ets/components/WifiChannelCanvas.ets');
       const trendSrc = read('entry/src/main/ets/components/SignalTrendCanvas.ets');
       const privacyHtml = read('docs/privacy_policy.html');
@@ -1395,6 +1472,7 @@ ${body}
       assert.ok(cellSrc.includes('this.selectedSimSlot === slot.slotIndex}_${this.darkMode'));
       assert.ok(cellSrc.includes('nc.rsrp}_${nc.rsrq}_${nc.rssi}_${this.darkMode'));
       assert.ok(wifiSrc.includes('band_${b}_${this.bandFilter === b}_${this.darkMode}'));
+      assert.ok(wifiSrc.includes('cr_${item.band}_${item.channel}_${item.score}_${item.recommended}_${item.apCount}_${this.darkMode}'));
       assert.ok(wifiSrc.includes('${ap.band}_${ap.wifiStandard}_${ap.frequencyMhz}'));
       assert.ok(wifiSrc.includes('${node.bssid}_${node.wifiStandard}_${node.frequencyMhz}'));
       assert.ok(wifiSrc.includes('grp.nodes.map('));
@@ -1403,6 +1481,20 @@ ${body}
       assert.ok(indexSrc.includes('sec_${sec}_${this.settings.refreshIntervalSec === sec}_${this.settings.darkMode}'));
       assert.ok(indexSrc.includes('theme_${mode}_${this.themeMode === mode}_${this.settings.darkMode}'));
       assert.ok(indexSrc.includes('entry.sentence.slice(-6)}_${this.settings.darkMode}'));
+
+      // New non-redundant offline features wired across views
+      assert.ok(cellSrc.includes('this.trendSummaryText()'));
+      assert.ok(wifiSrc.includes('this.trendSummaryText()'));
+      assert.ok(wifiSrc.includes('TextInput({ text: this.searchQuery'));
+      assert.ok(wifiSrc.includes('SignalConverters.rateWifiChannels'));
+      assert.ok(wifiSrc.includes('SignalConverters.filterWifiAccessPoints'));
+      assert.ok(wifiSrc.includes('this.distanceText('));
+      assert.ok(locSrc.includes('SatelliteBarChartCanvas({'));
+      assert.ok(locSrc.includes('SignalConverters.gnssBandLabel('));
+      assert.ok(locSrc.includes('SignalConverters.formatTtff('));
+      assert.ok(barSrc.includes('FreshTheme.constellationColor'));
+      assert.ok(indexSrc.includes('searchQuery: this.wifiSearchQuery'));
+      assert.ok(indexSrc.includes('chartMode: this.locationChartMode'));
 
       // Large-font badge sizing (no fixed circle clipping)
       assert.ok(indexSrc.includes('constraintSize({ minWidth: 38, minHeight: 38 })'));

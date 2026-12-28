@@ -79,7 +79,10 @@ export class ReportFormatter {
     const w: ConnectedWifiInfo = wifi.connected;
     if (w.isConnected) {
       lines.push(`  已连接 SSID: ${SignalConverters.maskIfPrivate(w.ssid, privacy, 3)}`);
-      lines.push(`  信号强度: ${w.rssi !== null ? `${w.rssi} dBm` : '-'} (${SignalConverters.qualityLabel(SignalConverters.gradeWifiRssi(w.rssi))})`);
+      const connDist: string = SignalConverters.formatEstimatedDistance(
+        SignalConverters.estimateWifiDistanceMeters(w.rssi, w.frequencyMhz)
+      );
+      lines.push(`  信号强度: ${w.rssi !== null ? `${w.rssi} dBm` : '-'} (${SignalConverters.qualityLabel(SignalConverters.gradeWifiRssi(w.rssi))}) | 估算距离: ${connDist}`);
       lines.push(`  速率: ${w.linkSpeedMbps !== null ? `${w.linkSpeedMbps} Mbps` : '-'} | 频率: ${w.frequencyMhz !== null ? `${w.frequencyMhz} MHz` : '-'} | 信道: ${w.channel !== null ? w.channel.toString() : '-'}`);
       lines.push(`  标准: ${w.wifiStandardName} | 加密: ${w.securityType}`);
       lines.push(`  本机 IPv4: ${SignalConverters.maskIfPrivate(w.ipv4Address, privacy)} | 网关: ${SignalConverters.maskIfPrivate(w.gatewayIp, privacy)}`);
@@ -97,8 +100,11 @@ export class ReportFormatter {
       const ap: WifiAccessPoint = wifi.scanResults[i];
       const name: string = ap.ssid.trim().length > 0 ? SignalConverters.maskIfPrivate(ap.ssid, privacy, 3) : '<隐藏网络>';
       const stdText: string = ap.wifiStandard > 0 ? `WiFi ${ap.wifiStandard}` : '802.11';
+      const distText: string = SignalConverters.formatEstimatedDistance(
+        SignalConverters.estimateWifiDistanceMeters(ap.rssi, ap.frequencyMhz)
+      );
       lines.push(
-        `    #${i + 1} ${name} | ${SignalConverters.maskIfPrivate(ap.bssid, privacy)} | ${ap.rssi} dBm | ` +
+        `    #${i + 1} ${name} | ${SignalConverters.maskIfPrivate(ap.bssid, privacy)} | ${ap.rssi} dBm (${distText}) | ` +
         `${ap.frequencyMhz} MHz (CH ${ap.channel}, ${ap.bandwidthMhz}MHz, ${stdText})`
       );
     }
@@ -116,6 +122,13 @@ export class ReportFormatter {
     lines.push(`  精度: ${location.accuracyMeters !== null ? `${location.accuracyMeters.toFixed(1)} m` : '-'} | 高度: ${location.altitudeMeters !== null ? `${location.altitudeMeters.toFixed(1)} m` : '-'}`);
     const speedText: string = location.speedMps !== null ? `${(location.speedMps * 3.6).toFixed(1)} km/h` : '-';
     lines.push(`  方位: ${SignalConverters.bearingToCompass(location.bearingDeg)} | 速度: ${speedText} | 硬件: ${location.gnssHardware}`);
+    const hdopText: string = location.hdop !== null ? location.hdop.toFixed(1) : '-';
+    const pdopText: string = location.pdop !== null ? location.pdop.toFixed(1) : '-';
+    const vdopText: string = location.vdop !== null ? location.vdop.toFixed(1) : '-';
+    lines.push(
+      `  定位模式: ${location.fixModeLabel} | TTFF: ${SignalConverters.formatTtff(location.ttffMs)} | ` +
+      `HDOP/PDOP/VDOP: ${hdopText}/${pdopText}/${vdopText}`
+    );
     lines.push(`  卫星统计: 参与定位 ${usedCount} / 可见 ${location.satellites.length}`);
     lines.push('');
 

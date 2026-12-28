@@ -1,12 +1,14 @@
 import {
   createEmptyLocationState,
   GnssConstellation,
+  LocationChartMode,
   LocationTabState,
   SatelliteInfo
 } from '../model/SignalModels';
 import { SignalConverters } from '../utils/SignalConverters';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { SatelliteSkyPlotCanvas } from './SatelliteSkyPlotCanvas';
+import { SatelliteBarChartCanvas } from './SatelliteBarChartCanvas';
 import { FreshMetricTile, FreshSectionTitle } from './FreshComponents';
 
 interface ConstellationSummary {
@@ -19,11 +21,13 @@ interface ConstellationSummary {
 export struct LocationView {
   @Prop location: LocationTabState = createEmptyLocationState();
   @Prop usedOnlyFilter: boolean = false;
+  @Prop chartMode: LocationChartMode = LocationChartMode.SKYPLOT;
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
 
   onToggleUsedOnly: (usedOnly: boolean) => void = () => {};
+  onSelectChartMode: (mode: LocationChartMode) => void = () => {};
   onOpenNmea: () => void = () => {};
   onCopyCoordinates: () => void = () => {};
   onRequestPermission: () => void = () => {};
@@ -248,6 +252,30 @@ export struct LocationView {
           }
           .width('100%')
 
+          Row({ space: 8 }) {
+            FreshMetricTile({
+              label: '定位模式',
+              value: this.location.fixModeLabel,
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: '首次定位',
+              value: SignalConverters.formatTtff(this.location.ttffMs),
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1)
+            FreshMetricTile({
+              label: 'HDOP / PDOP',
+              value: this.location.hdop !== null || this.location.pdop !== null
+                ? `${this.location.hdop !== null ? this.location.hdop.toFixed(1) : '-'} / ${this.location.pdop !== null ? this.location.pdop.toFixed(1) : '-'}`
+                : '-',
+              boldValue: true,
+              darkMode: this.darkMode
+            }).layoutWeight(1.15)
+          }
+          .width('100%')
+
           Row() {
             FreshMetricTile({
               label: 'GNSS 硬件',
@@ -279,12 +307,14 @@ export struct LocationView {
             this.onOpenNmea();
           })
 
-        // Satellite Sky Plot Card
+        // Satellite Sky Plot / C/N0 Bar Chart Card
         Column({ space: 12 }) {
           Row({ space: 8 }) {
             FreshSectionTitle({
-              title: '卫星星空图',
-              subtitle: '实心光圈为参与定位，空心为已捕获',
+              title: this.chartMode === LocationChartMode.SKYPLOT ? '卫星星空图' : '卫星信噪比',
+              subtitle: this.chartMode === LocationChartMode.SKYPLOT
+                ? '实心光圈为参与定位，空心为已捕获'
+                : '按参与定位与 C/N0 排序，实心为已使用',
               darkMode: this.darkMode
             })
               .layoutWeight(1)
@@ -299,6 +329,45 @@ export struct LocationView {
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
+
+          Row({ space: 6 }) {
+            Row() {
+              Text('星空图')
+                .fontSize(11.5)
+                .fontWeight(this.chartMode === LocationChartMode.SKYPLOT ? FontWeight.Bold : FontWeight.Medium)
+                .fontColor(this.chartMode === LocationChartMode.SKYPLOT ? this.palette().onPrimary : this.palette().textSecondary)
+                .maxLines(1)
+            }
+            .layoutWeight(1)
+            .constraintSize({ minHeight: 32 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .borderRadius(50)
+            .backgroundColor(this.chartMode === LocationChartMode.SKYPLOT ? this.palette().primary : this.palette().subtleTile)
+            .onClick(() => {
+              this.onSelectChartMode(LocationChartMode.SKYPLOT);
+            })
+
+            Row() {
+              Text('柱状图')
+                .fontSize(11.5)
+                .fontWeight(this.chartMode === LocationChartMode.BAR ? FontWeight.Bold : FontWeight.Medium)
+                .fontColor(this.chartMode === LocationChartMode.BAR ? this.palette().onPrimary : this.palette().textSecondary)
+                .maxLines(1)
+            }
+            .layoutWeight(1)
+            .constraintSize({ minHeight: 32 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .padding({ left: 10, right: 10, top: 4, bottom: 4 })
+            .borderRadius(50)
+            .backgroundColor(this.chartMode === LocationChartMode.BAR ? this.palette().primary : this.palette().subtleTile)
+            .onClick(() => {
+              this.onSelectChartMode(LocationChartMode.BAR);
+            })
+          }
+          .width('100%')
 
           Flex({ wrap: FlexWrap.Wrap }) {
             ForEach(this.constellationSummaries(), (item: ConstellationSummary) => {
@@ -321,10 +390,17 @@ export struct LocationView {
           }
           .width('100%')
 
-          SatelliteSkyPlotCanvas({
-            satellites: this.location.satellites,
-            darkMode: this.darkMode
-          })
+          if (this.chartMode === LocationChartMode.SKYPLOT) {
+            SatelliteSkyPlotCanvas({
+              satellites: this.location.satellites,
+              darkMode: this.darkMode
+            })
+          } else {
+            SatelliteBarChartCanvas({
+              satellites: this.location.satellites,
+              darkMode: this.darkMode
+            })
+          }
         }
         .width('100%')
         .padding(16)
@@ -394,8 +470,8 @@ export struct LocationView {
           } else {
             Row() {
               Text('类型/ID').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).maxLines(1)
-              Text('方位/高度').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.4).textAlign(TextAlign.Center).maxLines(1)
-              Text('MHz').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.1).textAlign(TextAlign.Center).maxLines(1)
+              Text('方位/高度').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.35).textAlign(TextAlign.Center).maxLines(1)
+              Text('频段/MHz').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center).maxLines(1)
               Text('信噪比').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
               Text('历/星/用').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End).maxLines(1)
             }
@@ -431,14 +507,23 @@ export struct LocationView {
                     .fontColor(this.palette().textSecondary)
                     .textAlign(TextAlign.Center)
                     .maxLines(1)
-                    .layoutWeight(1.4)
+                    .layoutWeight(1.35)
 
-                  Text(sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-')
-                    .fontSize(12)
-                    .fontColor(this.palette().textSecondary)
-                    .textAlign(TextAlign.Center)
-                    .maxLines(1)
-                    .layoutWeight(1.1)
+                  Column({ space: 1 }) {
+                    Text(sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-')
+                      .fontSize(11.5)
+                      .fontColor(this.palette().textSecondary)
+                      .maxLines(1)
+                    if (SignalConverters.gnssBandLabel(sat.constellation, sat.carrierFrequencyMhz).length > 0) {
+                      Text(SignalConverters.gnssBandLabel(sat.constellation, sat.carrierFrequencyMhz))
+                        .fontSize(9.5)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(FreshTheme.constellationColor(this.palette(), sat.constellation))
+                        .maxLines(1)
+                    }
+                  }
+                  .alignItems(HorizontalAlign.Center)
+                  .layoutWeight(1.15)
 
                   Text(sat.cn0DbHz.toFixed(1))
                     .fontSize(12)

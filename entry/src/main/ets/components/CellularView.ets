@@ -105,6 +105,15 @@ export struct CellularView {
     return val !== null ? val.toFixed(1) : '-';
   }
 
+  private trendSummaryText(): string {
+    const stats = SignalConverters.summarizeSeries(this.chartSeries());
+    if (stats === null) {
+      return '';
+    }
+    const unit: string = this.selectedMetric === CellularMetricType.RSRP ? 'dBm' : 'dB';
+    return `最低 ${stats.min.toFixed(1)}  ·  平均 ${stats.avg.toFixed(1)}  ·  最高 ${stats.max.toFixed(1)} ${unit}`;
+  }
+
   private coordSummary(): string {
     if (this.longitude === null || this.latitude === null) {
       return '位置: 等待离线卫星定位';
@@ -476,6 +485,20 @@ export struct CellularView {
             darkMode: this.darkMode,
             refreshIntervalSec: this.refreshIntervalSec
           })
+
+          if (this.trendSummaryText().length > 0) {
+            Text(this.trendSummaryText())
+              .fontSize(11)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.palette().textSecondary)
+              .textAlign(TextAlign.Center)
+              .width('100%')
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .borderRadius(10)
+              .backgroundColor(this.palette().subtleTile)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
         }
         .width('100%')
         .padding(16)

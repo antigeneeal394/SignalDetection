@@ -10,6 +10,7 @@ import {
   createEmptySimSlot,
   createEmptyWifiState,
   DeviceTabState,
+  LocationChartMode,
   LocationTabState,
   NmeaEntry,
   SimSlotState,
@@ -141,7 +142,9 @@ struct Index {
   @State selectedCellularMetric: CellularMetricType = CellularMetricType.RSRP;
   @State wifiBandFilter: WifiBandFilter = WifiBandFilter.ALL;
   @State wifiListMode: WifiListMode = WifiListMode.AP;
+  @State wifiSearchQuery: string = '';
   @State locationUsedOnly: boolean = false;
+  @State locationChartMode: LocationChartMode = LocationChartMode.SKYPLOT;
 
   @State simSlots: SimSlotState[] = [createEmptySimSlot(0), createEmptySimSlot(1)];
   @State wifiState: WifiTabState = createEmptyWifiState();
@@ -277,6 +280,7 @@ struct Index {
     };
     this.simSlots = [createEmptySimSlot(0), createEmptySimSlot(1)];
     this.wifiState = createEmptyWifiState();
+    this.wifiSearchQuery = '';
     this.locationState = createEmptyLocationState();
     this.deviceState = createEmptyDeviceState();
     this.showSettingsSheet = false;
@@ -774,6 +778,11 @@ struct Index {
       gnssHardware: this.locationState.gnssHardware,
       fixTimestampMs: this.locationState.fixTimestampMs,
       locationServiceEnabled: this.locationState.locationServiceEnabled,
+      hdop: this.locationState.hdop,
+      pdop: this.locationState.pdop,
+      vdop: this.locationState.vdop,
+      fixModeLabel: this.locationState.fixModeLabel,
+      ttffMs: this.locationState.ttffMs,
       satellites: this.locationState.satellites,
       nmeaLogs: []
     };
@@ -1430,6 +1439,7 @@ struct Index {
               wifi: this.wifiState,
               bandFilter: this.wifiBandFilter,
               listMode: this.wifiListMode,
+              searchQuery: this.wifiSearchQuery,
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
@@ -1439,6 +1449,9 @@ struct Index {
               },
               onSelectListMode: (m: WifiListMode) => {
                 this.wifiListMode = m;
+              },
+              onSearchQueryChange: (q: string) => {
+                this.wifiSearchQuery = q;
               },
               onRefreshScan: () => {
                 if (this.settings.isFrozen) {
@@ -1460,11 +1473,15 @@ struct Index {
             LocationView({
               location: this.locationState,
               usedOnlyFilter: this.locationUsedOnly,
+              chartMode: this.locationChartMode,
               privacyMask: this.settings.privacyMaskEnabled,
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
               onToggleUsedOnly: (usedOnly: boolean) => {
                 this.locationUsedOnly = usedOnly;
+              },
+              onSelectChartMode: (m: LocationChartMode) => {
+                this.locationChartMode = m;
               },
               onOpenNmea: () => {
                 this.showNmeaSheet = true;

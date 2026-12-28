@@ -34,6 +34,11 @@ export enum GnssConstellation {
   OTHER = 'OTHER'
 }
 
+export enum LocationChartMode {
+  SKYPLOT = 'SKY',
+  BAR = 'BAR'
+}
+
 export enum AppTab {
   CELLULAR = 0,
   WIFI = 1,
@@ -169,6 +174,11 @@ export interface LocationTabState {
   speedMps: number | null;
   gnssHardware: string;
   fixTimestampMs: number | null;
+  hdop: number | null;
+  pdop: number | null;
+  vdop: number | null;
+  fixModeLabel: string;
+  ttffMs: number | null;
   locationServiceEnabled: boolean;
   satellites: SatelliteInfo[];
   nmeaLogs: NmeaEntry[];
@@ -305,6 +315,11 @@ export function createEmptyLocationState(): LocationTabState {
     speedMps: null,
     gnssHardware: 'HarmonyOS GNSS',
     fixTimestampMs: null,
+    hdop: null,
+    pdop: null,
+    vdop: null,
+    fixModeLabel: '-',
+    ttffMs: null,
     locationServiceEnabled: true,
     satellites: [],
     nmeaLogs: []

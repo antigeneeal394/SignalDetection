@@ -6,7 +6,7 @@ import {
   WifiListMode,
   WifiTabState
 } from '../model/SignalModels';
-import { SignalConverters } from '../utils/SignalConverters';
+import { ChannelRating, SignalConverters } from '../utils/SignalConverters';
 import { FreshPalette, FreshTheme } from '../theme/FreshTheme';
 import { SignalTrendCanvas } from './SignalTrendCanvas';
 import { WifiChannelCanvas } from './WifiChannelCanvas';
@@ -82,6 +82,7 @@ export struct WifiView {
   @Prop wifi: WifiTabState = createEmptyWifiState();
   @Prop bandFilter: WifiBandFilter = WifiBandFilter.ALL;
   @Prop listMode: WifiListMode = WifiListMode.AP;
+  @Prop searchQuery: string = '';
   @Prop privacyMask: boolean = false;
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
@@ -89,6 +90,7 @@ export struct WifiView {
 
   onSelectBand: (band: WifiBandFilter) => void = () => {};
   onSelectListMode: (mode: WifiListMode) => void = () => {};
+  onSearchQueryChange: (query: string) => void = () => {};
   onRefreshScan: () => void = () => {};
   onRequestPermission: () => void = () => {};
 
@@ -102,6 +104,18 @@ export struct WifiView {
       out.push(this.wifi.history[i].rssi);
     }
     return out;
+  }
+
+  private trendSummaryText(): string {
+    const stats = SignalConverters.summarizeSeries(this.historySeries());
+    if (stats === null) {
+      return '';
+    }
+    return `最低 ${stats.min.toFixed(0)}  ·  平均 ${stats.avg.toFixed(1)}  ·  最高 ${stats.max.toFixed(0)} dBm`;
+  }
+
+  private distanceText(rssi: number | null, freqMhz: number | null): string {
+    return SignalConverters.formatEstimatedDistance(SignalConverters.estimateWifiDistanceMeters(rssi, freqMhz));
   }
 
   private bandOptions(): WifiBandFilter[] {
@@ -123,13 +137,41 @@ export struct WifiView {
     return b.toString();
   }
 
-  private groupedAps(): WifiApGroup[] {
-    return SignalConverters.groupWifiAccessPoints(this.wifi.scanResults, this.privacyMask);
+  private channelRatings(): ChannelRating[] {
+    return SignalConverters.rateWifiChannels(this.wifi.scanResults, this.bandFilter);
   }
 
-  private recommendedChannelsText(): string {
-    const rec: number[] = SignalConverters.recommendBest24GChannels(this.wifi.scanResults);
-    return rec.join(' / ');
+  private ratingFg(score: number): string {
+    if (score >= 75) return this.palette().excellent;
+    if (score >= 50) return this.palette().primary;
+    if (score >= 30) return this.palette().fair;
+    return this.palette().poor;
+  }
+
+  private ratingBg(score: number): string {
+    if (score >= 75) return this.palette().excellentBg;
+    if (score >= 50) return this.palette().primarySoft;
+    if (score >= 30) return this.palette().fairBg;
+    return this.palette().poorBg;
+  }
+
+  private filteredAps(): WifiAccessPoint[] {
+    return SignalConverters.filterWifiAccessPoints(this.wifi.scanResults, this.bandFilter, this.searchQuery);
+  }
+
+  private groupedAps(): WifiApGroup[] {
+    return SignalConverters.groupWifiAccessPoints(this.filteredAps(), this.privacyMask);
+  }
+
+  private hotspotSubtitle(): string {
+    const total: number = this.wifi.scanResults.length;
+    const shown: number = this.filteredAps().length;
+    const isFiltered: boolean = this.bandFilter !== WifiBandFilter.ALL || this.searchQuery.trim().length > 0;
+    if (isFiltered) {
+      const bandPrefix: string = this.bandFilter !== WifiBandFilter.ALL ? `${this.bandFilter.toString()} · ` : '';
+      return `${bandPrefix}显示 ${shown} / ${total} 个热点`;
+    }
+    return `共扫描到 ${total} 个热点`;
   }
 
   build() {
@@ -259,6 +301,10 @@ export struct WifiView {
                   .fontColor(this.palette().textSecondary)
                   .maxLines(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Text(`估算 ${this.distanceText(this.wifi.connected.rssi, this.wifi.connected.frequencyMhz)}`)
+                  .fontSize(10)
+                  .fontColor(this.palette().textMuted)
+                  .maxLines(1)
                 Text('◄━━━━━━►')
                   .fontSize(10)
                   .fontColor(this.palette().primary)
@@ -340,6 +386,20 @@ export struct WifiView {
               darkMode: this.darkMode,
               refreshIntervalSec: this.refreshIntervalSec
             })
+
+            if (this.trendSummaryText().length > 0) {
+              Text(this.trendSummaryText())
+                .fontSize(11)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.palette().textSecondary)
+                .textAlign(TextAlign.Center)
+                .width('100%')
+                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                .borderRadius(10)
+                .backgroundColor(this.palette().subtleTile)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
           }
         }
         .width('100%')
@@ -384,14 +444,62 @@ export struct WifiView {
             darkMode: this.darkMode
           })
 
-          if ((this.bandFilter === WifiBandFilter.BAND_24G || this.bandFilter === WifiBandFilter.ALL) && this.wifi.scanResults.length > 0) {
-            Text(`离线信道评估：2.4G 频段当前干扰较少、推荐优先使用 信道 ${this.recommendedChannelsText()}`)
-              .fontSize(11.5)
-              .fontColor(this.palette().primary)
+          if (this.wifi.scanResults.length > 0) {
+            Column({ space: 6 }) {
+              Text(`信道拥挤度评分（${this.bandFilter === WifiBandFilter.ALL ? '2.4G' : this.bandFilter.toString()} · 100 分最优）`)
+                .fontSize(11)
+                .fontColor(this.palette().textMuted)
+              Row({ space: 6 }) {
+                ForEach(this.channelRatings(), (item: ChannelRating) => {
+                  Column({ space: 4 }) {
+                    Text(`CH${item.channel}`)
+                      .fontSize(10.5)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.ratingFg(item.score))
+                      .maxLines(1)
+                    Row({ space: 2 }) {
+                      Text(`${item.score}分`)
+                        .fontSize(11)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.palette().textPrimary)
+                        .maxLines(1)
+                      if (item.recommended) {
+                        Text('优')
+                          .fontSize(8.5)
+                          .fontWeight(FontWeight.Bold)
+                          .fontColor(this.palette().onPrimary)
+                          .padding({ left: 2.5, right: 2.5, top: 1, bottom: 1 })
+                          .borderRadius(4)
+                          .backgroundColor(this.ratingFg(item.score))
+                          .maxLines(1)
+                      }
+                    }
+                    Stack({ alignContent: Alignment.Start }) {
+                      Column()
+                        .width('100%')
+                        .height(4)
+                        .borderRadius(2)
+                        .backgroundColor(this.palette().divider)
+                      Column()
+                        .width(`${item.score}%`)
+                        .height(4)
+                        .borderRadius(2)
+                        .backgroundColor(this.ratingFg(item.score))
+                    }
+                    .width('100%')
+                  }
+                  .alignItems(HorizontalAlign.Center)
+                  .layoutWeight(1)
+                  .padding({ left: 4, right: 4, top: 7, bottom: 7 })
+                  .borderRadius(12)
+                  .backgroundColor(this.ratingBg(item.score))
+                  .border({ width: item.recommended ? 1 : 0.6, color: item.recommended ? this.ratingFg(item.score) : this.palette().divider })
+                }, (item: ChannelRating) => `cr_${item.band}_${item.channel}_${item.score}_${item.recommended}_${item.apCount}_${this.darkMode}`)
+              }
               .width('100%')
-              .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-              .borderRadius(12)
-              .backgroundColor(this.palette().primarySoft)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .width('100%')
           }
         }
         .width('100%')
@@ -400,13 +508,13 @@ export struct WifiView {
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
 
-        // Hotspot List Card (MAC / AP mode toggle)
+        // Hotspot List Card (band-synced + keyword search + MAC/AP mode toggle)
         Column({ space: 10 }) {
           Column({ space: 8 }) {
             Row({ space: 8 }) {
               FreshSectionTitle({
                 title: '热点列表',
-                subtitle: `共扫描到 ${this.wifi.scanResults.length} 个热点`,
+                subtitle: this.hotspotSubtitle(),
                 darkMode: this.darkMode
               })
                 .layoutWeight(1)
@@ -457,6 +565,42 @@ export struct WifiView {
               .margin({ right: 6, bottom: 4 })
             }
             .width('100%')
+
+            if (this.wifi.scanResults.length > 0 || this.searchQuery.length > 0) {
+              Row({ space: 6 }) {
+                TextInput({ text: this.searchQuery, placeholder: '搜索 SSID / MAC / 信道（如 ch36）' })
+                  .layoutWeight(1)
+                  .constraintSize({ minHeight: 36 })
+                  .fontSize(12.5)
+                  .fontColor(this.palette().textPrimary)
+                  .placeholderColor(this.palette().textMuted)
+                  .backgroundColor(Color.Transparent)
+                  .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+                  .onChange((val: string) => {
+                    this.onSearchQueryChange(val);
+                  })
+                if (this.searchQuery.length > 0) {
+                  Row() {
+                    Text('×')
+                      .fontSize(14)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.palette().textSecondary)
+                  }
+                  .constraintSize({ minWidth: 32, minHeight: 32 })
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(VerticalAlign.Center)
+                  .borderRadius(16)
+                  .onClick(() => {
+                    this.onSearchQueryChange('');
+                  })
+                }
+              }
+              .width('100%')
+              .padding({ left: 4, right: 4, top: 1, bottom: 1 })
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
+              .border({ width: 0.8, color: this.palette().border })
+            }
           }
           .alignItems(HorizontalAlign.Start)
           .width('100%')
@@ -470,8 +614,17 @@ export struct WifiView {
               .padding({ top: 18, bottom: 18 })
               .borderRadius(12)
               .backgroundColor(this.palette().subtleTile)
+          } else if (this.filteredAps().length === 0) {
+            Text('当前频段或搜索条件下无匹配热点')
+              .fontSize(12)
+              .fontColor(this.palette().textMuted)
+              .textAlign(TextAlign.Center)
+              .width('100%')
+              .padding({ top: 18, bottom: 18 })
+              .borderRadius(12)
+              .backgroundColor(this.palette().subtleTile)
           } else if (this.listMode === WifiListMode.MAC) {
-            ForEach(this.wifi.scanResults, (ap: WifiAccessPoint, idx: number) => {
+            ForEach(this.filteredAps(), (ap: WifiAccessPoint, idx: number) => {
               Column() {
                 if (idx > 0) {
                   Divider().strokeWidth(0.6).color(this.palette().divider)
@@ -498,7 +651,7 @@ export struct WifiView {
                     .width('100%')
                     Text(
                       `${SignalConverters.maskIfPrivate(ap.bssid, this.privacyMask)} · ` +
-                      `${ap.frequencyMhz} MHz · 信道 ${ap.channel} · ${ap.bandwidthMhz}M`
+                      `${ap.frequencyMhz} MHz · 信道 ${ap.channel} · ${ap.bandwidthMhz}M · ${this.distanceText(ap.rssi, ap.frequencyMhz)}`
                     )
                       .fontSize(11)
                       .fontColor(this.palette().textMuted)
@@ -553,7 +706,7 @@ export struct WifiView {
                     if (grp.nodes.length === 1) {
                       Text(
                         `${SignalConverters.maskIfPrivate(grp.primaryAp.bssid, this.privacyMask)} · ` +
-                        `${grp.primaryAp.frequencyMhz}MHz · CH ${grp.primaryAp.channel} · ${grp.primaryAp.bandwidthMhz}M`
+                        `${grp.primaryAp.frequencyMhz}MHz · CH ${grp.primaryAp.channel} · ${grp.primaryAp.bandwidthMhz}M · ${this.distanceText(grp.primaryAp.rssi, grp.primaryAp.frequencyMhz)}`
                       )
                         .fontSize(11)
                         .fontColor(this.palette().textMuted)
@@ -586,7 +739,7 @@ export struct WifiView {
                           .maxLines(1)
                           .textOverflow({ overflow: TextOverflow.Ellipsis })
                           .layoutWeight(1.1)
-                        Text(`${node.frequencyMhz}M · CH ${node.channel} · ${node.bandwidthMhz}M`)
+                        Text(`${node.frequencyMhz}M · CH ${node.channel} · ${this.distanceText(node.rssi, node.frequencyMhz)}`)
                           .fontSize(10.5)
                           .fontColor(this.palette().textMuted)
                           .maxLines(1)
@@ -610,7 +763,7 @@ export struct WifiView {
               }
               .width('100%')
               .padding({ top: 8, bottom: 4 })
-            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}_${grp.displayName}_${grp.primaryAp.bssid}_${grp.primaryAp.wifiStandard}_${grp.primaryAp.rssi}_${grp.nodes.map((n: WifiAccessPoint) => `${n.bssid}:${n.rssi}:${n.channel}:${n.wifiStandard}`).join('|')}_${this.privacyMask}_${this.darkMode}`)
+            }, (grp: WifiApGroup, gIdx: number) => `grp_${gIdx}_${grp.ssidKey}_${grp.displayName}_${grp.primaryAp.bssid}_${grp.primaryAp.wifiStandard}_${grp.primaryAp.rssi}_${grp.nodes.map((n: WifiAccessPoint) => `${n.bssid}:${n.rssi}:${n.channel}:${n.wifiStandard}:${n.frequencyMhz}`).join('|')}_${this.privacyMask}_${this.darkMode}`)
           }
         }
         .width('100%')

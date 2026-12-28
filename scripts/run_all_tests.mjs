@@ -729,6 +729,8 @@ try {
       assert.ok(txt.includes('192.168.2.39'));
       assert.ok(txt.includes('fe80::1a2b:3c4d:5e6f'));
       assert.ok(txt.includes('60:a3:e3:0d:7c:ec'));
+      assert.ok(txt.includes('估算距离: ≈'));
+      assert.ok(txt.includes('定位模式: - | TTFF: - | HDOP/PDOP/VDOP: -/-/-'));
       assert.ok(txt.includes('RSSI=-'));
       assert.ok(!txt.includes('WiFi 0'), 'Unknown WiFi standard must format as 802.11, not WiFi 0');
       assert.ok(txt.includes('802.11)'));
@@ -738,6 +740,14 @@ try {
       assert.ok(txt.includes('Bootloader: BL-1.2'));
       assert.ok(txt.includes('构建类型: user'));
       assert.ok(txt.includes('参与定位 2 / 可见 3'));
+
+      snap.loc.fixModeLabel = '3D 定位';
+      snap.loc.ttffMs = 2400;
+      snap.loc.hdop = 1.2;
+      snap.loc.pdop = 2.1;
+      snap.loc.vdop = 1.7;
+      const gnssTxt = ReportFormatter.buildFullTextReport(snap.slots, snap.wifi, snap.loc, snap.dev, settings, 1766048400000);
+      assert.ok(gnssTxt.includes('定位模式: 3D 定位 | TTFF: 2.4 s | HDOP/PDOP/VDOP: 1.2/2.1/1.7'));
     });
 
     test('Privacy mask redacts IP, gateway, BSSID, TAC, SSID, and coordinates in exported report', () => {
@@ -869,7 +879,12 @@ try {
         const dotInk = pal.isDark ? '#0B1517' : '#FFFFFF';
         for (const c of [GnssConstellation.GPS, GnssConstellation.BEIDOU, GnssConstellation.GLONASS, GnssConstellation.GALILEO, GnssConstellation.QZSS]) {
           assert.ok(contrast(dotInk, FreshTheme.constellationColor(pal, c)) >= 4.5, `skyplot ${c} contrast (dark=${pal.isDark})`);
+          assert.ok(contrast(FreshTheme.constellationColor(pal, c), pal.card) >= 4.5, `constellation label ${c}/card contrast (dark=${pal.isDark})`);
         }
+        assert.ok(contrast(pal.onPrimary, pal.excellent) >= 4.5, 'rating badge excellent contrast');
+        assert.ok(contrast(pal.onPrimary, pal.fair) >= 4.5, 'rating badge fair contrast');
+        assert.ok(contrast(pal.onPrimary, pal.poor) >= 4.5, 'rating badge poor contrast');
+        assert.ok(contrast(pal.textSecondary, pal.subtleTile) >= 4.5, 'textSecondary/subtleTile contrast');
         for (const chHex of FreshTheme.channelColors(pal.isDark)) {
           assert.ok(contrast(chHex, pal.card) >= 4.5, `channel label ${chHex}/card contrast (dark=${pal.isDark})`);
         }
@@ -892,6 +907,102 @@ try {
       assert.equal(SignalConverters.intToIpv4(Number.NaN), '-');
       assert.equal(SignalConverters.maskIfPrivate('192.168.1.1, 8.8.8.8', true), '192.168.*.*, 8.8.*.*');
       assert.equal(SignalConverters.maskIfPrivate('Room:301_HomeWifi', true, 3), 'Roo****i');
+    });
+
+    test('Offline analysis helpers: series stats, FSPL distance, channel rating, AP filter, GNSS bands, NMEA DOP & TTFF', () => {
+      // summarizeSeries
+      assert.equal(SignalConverters.summarizeSeries([]), null);
+      assert.equal(SignalConverters.summarizeSeries([Number.NaN, Number.POSITIVE_INFINITY]), null);
+      const stats = SignalConverters.summarizeSeries([-95, Number.NaN, -85, -90]);
+      assert.equal(stats.min, -95);
+      assert.equal(stats.avg, -90);
+      assert.equal(stats.max, -85);
+
+      // FSPL estimated distance
+      assert.equal(SignalConverters.estimateWifiDistanceMeters(null, 5180), null);
+      assert.equal(SignalConverters.estimateWifiDistanceMeters(-127, 2412), null);
+      assert.equal(SignalConverters.estimateWifiDistanceMeters(0, 2412), null);
+      assert.equal(SignalConverters.estimateWifiDistanceMeters(-50, 0), null);
+      const d5g = SignalConverters.estimateWifiDistanceMeters(-58, 5180);
+      assert.ok(d5g > 2.5 && d5g < 5.0, `Expected ~3.6m at -58dBm/5180MHz, got ${d5g}`);
+      assert.equal(SignalConverters.formatEstimatedDistance(null), '-');
+      assert.equal(SignalConverters.formatEstimatedDistance(0.5), '< 1m');
+      assert.equal(SignalConverters.formatEstimatedDistance(3.24), '≈ 3.2m');
+      assert.equal(SignalConverters.formatEstimatedDistance(24.7), '≈ 25m');
+      assert.equal(SignalConverters.formatEstimatedDistance(150), '> 100m');
+
+      // rateWifiChannels across ALL / 2.4G / 5G / 6G
+      const sampleAps = [
+        { ssid: 'Home-24', bssid: '11:11:11:11:11:01', rssi: -45, frequencyMhz: 2412, channel: 1, bandwidthMhz: 20, wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
+        { ssid: 'Neighbor-24', bssid: '11:11:11:11:11:02', rssi: -52, frequencyMhz: 2437, channel: 6, bandwidthMhz: 20, wifiStandard: 4, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2' },
+        { ssid: 'Office-5G', bssid: '22:22:22:22:22:01', rssi: -55, frequencyMhz: 5180, channel: 36, bandwidthMhz: 80, wifiStandard: 6, band: WifiBandFilter.BAND_5G, securityLabel: 'WPA3' },
+        { ssid: 'Lab-6G', bssid: '33:33:33:33:33:01', rssi: -60, frequencyMhz: 5955, channel: 1, bandwidthMhz: 160, wifiStandard: 7, band: WifiBandFilter.BAND_6G, securityLabel: 'WPA3' }
+      ];
+      const r24 = SignalConverters.rateWifiChannels(sampleAps, WifiBandFilter.ALL);
+      assert.deepEqual(r24.map((x) => x.channel), [1, 6, 11]);
+      assert.equal(r24[2].recommended, true, 'CH 11 must win on 2.4G when CH 1 & 6 are busy');
+      assert.ok(r24[2].score > r24[0].score && r24[0].score >= 5 && r24[2].score <= 100);
+      const r5 = SignalConverters.rateWifiChannels(sampleAps, WifiBandFilter.BAND_5G);
+      assert.deepEqual(r5.map((x) => x.channel), [36, 44, 149, 157]);
+      assert.ok(r5[0].score < r5[2].score && r5[2].recommended === true);
+      const r6 = SignalConverters.rateWifiChannels(sampleAps, WifiBandFilter.BAND_6G);
+      assert.deepEqual(r6.map((x) => x.channel), [1, 33, 65, 97]);
+      assert.ok(r6[0].score < r6[1].score);
+      assert.ok(r6.filter((x) => x.recommended).length <= 2, 'Tie recommendations cap at 2');
+
+      // filterWifiAccessPoints (band, SSID, BSSID, ch36, exact channel, empty)
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.BAND_5G, '').length, 1);
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.ALL, 'office').length, 1);
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.ALL, '33:33').length, 1);
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.ALL, 'ch36').length, 1);
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.ALL, '36').length, 1);
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.BAND_24G, 'ch36').length, 0);
+      assert.equal(SignalConverters.filterWifiAccessPoints(sampleAps, WifiBandFilter.ALL, 'nope').length, 0);
+
+      // gnssBandLabel (incl. B2b/E5b vs G3 disambiguation!)
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GPS, null), '');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GPS, 1575.42), 'L1');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GPS, 1227.6), 'L2');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GPS, 1176.45), 'L5');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.BEIDOU, 1561.098), 'B1I');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.BEIDOU, 1575.42), 'B1C');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.BEIDOU, 1176.45), 'B2a');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.BEIDOU, 1207.14), 'B2b');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GALILEO, 1575.42), 'E1');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GALILEO, 1176.45), 'E5a');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GALILEO, 1207.14), 'E5b');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GLONASS, 1602.0), 'G1');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GLONASS, 1246.0), 'G2');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GLONASS, 1202.025), 'G3');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.QZSS, 1575.42), 'L1');
+      assert.equal(SignalConverters.gnssBandLabel(GnssConstellation.GPS, 900.0), '');
+
+      // verifyNmeaChecksum & parseNmeaFixInfo
+      const nmeaSign = (body) => {
+        let x = 0;
+        for (let i = 1; i < body.length; i++) x ^= body.charCodeAt(i);
+        return `${body}*${x.toString(16).toUpperCase().padStart(2, '0')}`;
+      };
+      const validGsa3d = nmeaSign('$GNGSA,A,3,01,06,11,,,,,,,,,,2.1,1.2,1.7,1');
+      const validGsa2d = nmeaSign('$GPGSA,A,2,01,06,,,,,,,,,,,3.4,2.8,1.9');
+      const validGsaNoFix = nmeaSign('$GPGSA,A,1,,,,,,,,,,,,,99.99,99.99,99.99');
+      const validGga = nmeaSign('$GNGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,');
+      assert.equal(SignalConverters.verifyNmeaChecksum(validGsa3d), true);
+      assert.equal(SignalConverters.verifyNmeaChecksum(validGsa3d.slice(0, -1) + 'Z'), false);
+      assert.equal(SignalConverters.verifyNmeaChecksum('$GNGGA,123'), true);
+      assert.equal(SignalConverters.verifyNmeaChecksum('BADDATA'), false);
+      assert.deepEqual(SignalConverters.parseNmeaFixInfo(validGsa3d), { fixModeLabel: '3D 定位', pdop: 2.1, hdop: 1.2, vdop: 1.7 });
+      assert.deepEqual(SignalConverters.parseNmeaFixInfo(validGsa2d), { fixModeLabel: '2D 定位', pdop: 3.4, hdop: 2.8, vdop: 1.9 });
+      assert.deepEqual(SignalConverters.parseNmeaFixInfo(validGsaNoFix), { fixModeLabel: '无定位', pdop: null, hdop: null, vdop: null });
+      assert.deepEqual(SignalConverters.parseNmeaFixInfo(validGga), { fixModeLabel: '-', hdop: 0.9, pdop: null, vdop: null });
+      assert.equal(SignalConverters.parseNmeaFixInfo(`${validGsa3d.slice(0, -2)}00`), null);
+
+      // formatTtff
+      assert.equal(SignalConverters.formatTtff(null), '-');
+      assert.equal(SignalConverters.formatTtff(-10), '-');
+      assert.equal(SignalConverters.formatTtff(Number.NaN), '-');
+      assert.equal(SignalConverters.formatTtff(450), '450 ms');
+      assert.equal(SignalConverters.formatTtff(1250), '1.3 s');
     });
   });
 
@@ -1044,7 +1155,7 @@ try {
 
     test('All .ets source files pass strict ArkTS syntax, delimiter, import, zero-demo & banned-pattern checks', () => {
       const etsFiles = walkFiles(path.join(REPO_ROOT, 'entry/src/main/ets'), (f) => f.endsWith('.ets'));
-      assert.ok(etsFiles.length >= 19, `Expected >=19 .ets files, found ${etsFiles.length}`);
+      assert.ok(etsFiles.length >= 20, `Expected >=20 .ets files, found ${etsFiles.length}`);
 
       for (const absPath of etsFiles) {
         const rel = path.relative(REPO_ROOT, absPath);
@@ -1129,7 +1240,8 @@ try {
       for (const canvasRel of [
         'entry/src/main/ets/components/SignalTrendCanvas.ets',
         'entry/src/main/ets/components/WifiChannelCanvas.ets',
-        'entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets'
+        'entry/src/main/ets/components/SatelliteSkyPlotCanvas.ets',
+        'entry/src/main/ets/components/SatelliteBarChartCanvas.ets'
       ]) {
         const cSrc = fs.readFileSync(path.join(REPO_ROOT, canvasRel), 'utf8');
         assert.ok(cSrc.includes('.onAreaChange('), `${canvasRel} must handle area resize redraws`);
