@@ -441,8 +441,9 @@ try {
       assert.equal(SignalConverters.intToIpv4(0xffffffff), '255.255.255.255');
     });
 
-    test('recommendBest24GChannels picks least-congested non-overlapping channel', () => {
-      assert.deepEqual(SignalConverters.recommendBest24GChannels([]), [1, 6, 11]);
+    test('rateWifiChannels picks least-congested non-overlapping 2.4G channel', () => {
+      const topRecs = (aps) => SignalConverters.rateWifiChannels(aps, WifiBandFilter.BAND_24G).filter((r) => r.recommended).map((r) => r.channel);
+      assert.deepEqual(topRecs([]), [1, 6]);
       const mkAp = (ch, rssi, band = WifiBandFilter.BAND_24G) => ({
         ssid: `AP_${ch}`,
         bssid: `aa:bb:cc:dd:ee:${ch.toString().padStart(2, '0')}`,
@@ -455,32 +456,29 @@ try {
         securityLabel: 'WPA2-PSK'
       });
 
-      // Only 5G APs -> all 2.4G channels free
-      assert.deepEqual(SignalConverters.recommendBest24GChannels([mkAp(36, -50, WifiBandFilter.BAND_5G)]), [1, 6, 11]);
+      // Only 5G APs -> all 2.4G channels score 100
+      assert.ok(SignalConverters.rateWifiChannels([mkAp(36, -50, WifiBandFilter.BAND_5G)], WifiBandFilter.BAND_24G).every((r) => r.score === 100));
 
       // Heavy traffic on CH 1 and CH 6 -> CH 11 must win
-      const rec11 = SignalConverters.recommendBest24GChannels([
+      assert.deepEqual(topRecs([
         mkAp(1, -45),
         mkAp(1, -50),
         mkAp(6, -48),
         mkAp(6, -52)
-      ]);
-      assert.equal(rec11[0], 11);
+      ]), [11]);
 
       // Heavy traffic on CH 6 and CH 11 -> CH 1 must win
-      const rec1 = SignalConverters.recommendBest24GChannels([
+      assert.deepEqual(topRecs([
         mkAp(6, -42),
         mkAp(11, -46),
         mkAp(11, -51)
-      ]);
-      assert.equal(rec1[0], 1);
+      ]), [1]);
 
       // Heavy traffic on CH 1 and CH 11 -> CH 6 must win
-      const rec6 = SignalConverters.recommendBest24GChannels([
+      assert.deepEqual(topRecs([
         mkAp(1, -40),
         mkAp(11, -44)
-      ]);
-      assert.equal(rec6[0], 6);
+      ]), [6]);
     });
 
     test('groupWifiAccessPoints clusters mesh SSIDs, sorts by RSSI, and handles hidden SSIDs', () => {

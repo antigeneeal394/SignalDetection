@@ -598,6 +598,7 @@ export struct WifiView {
                   .placeholderColor(this.palette().textMuted)
                   .backgroundColor(Color.Transparent)
                   .enterKeyType(EnterKeyType.Search)
+                  .maxLength(64)
                   .padding({ left: 8, right: 4, top: 4, bottom: 4 })
                   .onChange((val: string) => {
                     this.onSearchQueryChange(val);

@@ -1710,6 +1710,7 @@ ${body}
       assert.equal((indexSrc.match(/\.accessibilityText\(/g) || []).length, 2, 'TopActionPill and BottomTabButton must declare accessibilityText');
       assert.equal((indexSrc.slice(indexSrc.indexOf('\n  build() {')).match(/a11yText:/g) || []).length, 4, 'All 4 TopActionPill calls in build() must pass a11yText');
       assert.ok(wifiSrc.includes('.enterKeyType(EnterKeyType.Search)'), 'WifiView search TextInput must use EnterKeyType.Search');
+      assert.ok(wifiSrc.includes('.maxLength(64)'), 'WifiView search TextInput must cap pasted query length');
       assert.ok(wifiSrc.includes(".accessibilityText('清空搜索关键词')"), 'WifiView clear search button must declare accessibilityText');
 
       // AppGallery 1.14 guard: keep flagged hot-search keyword out of app resources, UI, and store copy

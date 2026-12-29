@@ -6,11 +6,6 @@ import {
   WifiBandFilter
 } from '../model/SignalModels';
 
-export interface ChannelScore {
-  channel: number;
-  score: number;
-}
-
 export interface SeriesStats {
   min: number;
   avg: number;
@@ -150,50 +145,6 @@ export class SignalConverters {
     if (rsrp >= -110) return 2;
     if (rsrp >= -122) return 1;
     return 0;
-  }
-
-  static recommendBest24GChannels(aps: WifiAccessPoint[]): number[] {
-    const band24: WifiAccessPoint[] = [];
-    for (let i = 0; i < aps.length; i++) {
-      if (aps[i].band === WifiBandFilter.BAND_24G && Number.isFinite(aps[i].rssi) && Number.isFinite(aps[i].channel)) {
-        band24.push(aps[i]);
-      }
-    }
-    const candidates: number[] = [1, 6, 11];
-    if (band24.length === 0) {
-      return candidates;
-    }
-
-    const scores: ChannelScore[] = [];
-    for (let c = 0; c < candidates.length; c++) {
-      const ch: number = candidates[c];
-      let sum: number = 0;
-      for (let i = 0; i < band24.length; i++) {
-        const ap: WifiAccessPoint = band24[i];
-        const dist: number = Math.abs(ap.channel - ch);
-        let overlap: number = 0;
-        if (dist === 0) {
-          overlap = 4.0;
-        } else if (dist <= 2) {
-          overlap = 2.5;
-        } else if (dist <= 4) {
-          overlap = 1.0;
-        }
-        const clampedStrength: number = Math.max(5, Math.min(65, ap.rssi + 100));
-        sum += overlap * (clampedStrength / 20.0);
-      }
-      scores.push({ channel: ch, score: sum });
-    }
-
-    scores.sort((a: ChannelScore, b: ChannelScore) => a.score - b.score);
-    const minScore: number = scores[0].score;
-    const result: number[] = [];
-    for (let i = 0; i < scores.length; i++) {
-      if (scores[i].score <= minScore + 2.5 && result.length < 2) {
-        result.push(scores[i].channel);
-      }
-    }
-    return result;
   }
 
   static groupWifiAccessPoints(aps: WifiAccessPoint[], privacyEnabled: boolean): WifiApGroup[] {
