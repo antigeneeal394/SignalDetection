@@ -1696,6 +1696,21 @@ ${body}
       assert.ok(guideSrc.includes(`"versionCode": ${vcMatch[1]}`), `RELEASE_AND_APPGALLERY_GUIDE.md must match versionCode ${vcMatch[1]}`);
       assert.ok(!guideSrc.includes('Mate 90 Pro'), 'RELEASE_AND_APPGALLERY_GUIDE.md must not hardcode Mate 90 Pro');
       assert.ok(guideSrc.includes('已发布') && guideSrc.includes('撤回同意并退出'));
+      assert.ok(guideSrc.includes('其他大致位置信息') && guideSrc.includes('其他精确位置信息'), 'RELEASE_AND_APPGALLERY_GUIDE.md must document required location privacy labels');
+
+      // AppGallery 1.14 guard: keep flagged hot-search keyword out of app resources, UI, and store copy
+      for (const rel of [
+        'entry/src/main/resources/base/element/string.json',
+        'entry/src/main/resources/zh_CN/element/string.json',
+        'entry/src/main/ets/pages/Index.ets',
+        'entry/src/main/ets/components/LocationView.ets',
+        'docs/RELEASE_AND_APPGALLERY_GUIDE.md',
+        'docs/PRIVACY_POLICY.md',
+        'docs/privacy_policy.html',
+        'README.md'
+      ]) {
+        assert.ok(!read(rel).includes('北斗'), `${rel} must not contain flagged hot-search keyword 北斗`);
+      }
     });
   });
 } finally {
