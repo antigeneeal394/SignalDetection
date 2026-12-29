@@ -33,6 +33,7 @@ import { DeviceView } from '../components/DeviceView';
 @Component
 struct TopActionPill {
   @Prop label: string = '';
+  @Prop a11yText: string = '';
   @Prop active: boolean = false;
   @Prop activeColor: string = '#0B7A70';
   @Prop darkMode: boolean = false;
@@ -56,6 +57,7 @@ struct TopActionPill {
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.active ? this.palette().primarySoft : this.palette().subtleTile)
     .border({ width: 0.8, color: this.active ? this.activeColor : this.palette().border })
+    .accessibilityText(this.a11yText.length > 0 ? this.a11yText : this.label)
     .scale({ x: 1, y: 1 })
     .opacity(1)
     .stateStyles({
@@ -104,6 +106,7 @@ struct BottomTabButton {
     .padding({ top: 6, bottom: 6 })
     .borderRadius(16)
     .backgroundColor(this.active ? this.palette().primarySoft : Color.Transparent)
+    .accessibilityText(`${this.label}，${this.active ? '已选中' : '未选中'}`)
     .scale({ x: 1, y: 1 })
     .opacity(1)
     .stateStyles({
@@ -1162,7 +1165,7 @@ struct Index {
           this.showPrivacyDialog = true;
         })
 
-        Text('清讯信号 · SignalClear v1.0.0 · 鸿蒙纯离线信号检测工具')
+        Text('清讯信号 · SignalClear v1.1.0 · 鸿蒙纯离线信号检测工具')
           .fontSize(11)
           .fontColor(this.palette().textMuted)
           .textAlign(TextAlign.Center)
@@ -1175,6 +1178,10 @@ struct Index {
     }
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
+    .nestedScroll({
+      scrollForward: NestedScrollMode.SELF_FIRST,
+      scrollBackward: NestedScrollMode.SELF_FIRST
+    })
     .width('100%')
   }
 
@@ -1264,6 +1271,11 @@ struct Index {
       .padding({ left: 18, right: 18, top: 8, bottom: 24 })
     }
     .scrollBar(BarState.Off)
+    .edgeEffect(EdgeEffect.Spring)
+    .nestedScroll({
+      scrollForward: NestedScrollMode.SELF_FIRST,
+      scrollBackward: NestedScrollMode.SELF_FIRST
+    })
     .width('100%')
   }
 
@@ -1438,7 +1450,7 @@ struct Index {
               .borderRadius(12)
               .backgroundColor(this.palette().subtleTile)
 
-            Text('4. 您的权利与联系方式\n• 可随时在「设置 → 隐私声明与权限使用说明」中撤回同意并退出，或在系统「设置 → 应用和元服务 → 清讯信号 → 权限」关闭位置权限。\n• 开发者：清讯信号（antigeneeal394） · 更新日期：2026年12月23日\n• 反馈入口：github.com/antigeneeal394/SignalDetection/issues（纯离线应用不含内嵌网页）')
+            Text('4. 您的权利与联系方式\n• 可随时在「设置 → 隐私声明与权限使用说明」中撤回同意并退出，或在系统「设置 → 应用和元服务 → 清讯信号 → 权限」关闭位置权限。\n• 开发者：清讯信号（antigeneeal394） · 更新日期：2026年12月29日\n• 反馈入口：github.com/antigeneeal394/SignalDetection/issues（纯离线应用不含内嵌网页）')
               .fontSize(12)
               .lineHeight(18)
               .fontColor(this.palette().textPrimary)
@@ -1570,6 +1582,7 @@ struct Index {
             Row({ space: 6 }) {
               TopActionPill({
                 label: '隐',
+                a11yText: this.settings.privacyMaskEnabled ? '关闭隐私遮罩' : '开启隐私遮罩',
                 active: this.settings.privacyMaskEnabled,
                 activeColor: this.palette().primary,
                 darkMode: this.settings.darkMode,
@@ -1579,6 +1592,7 @@ struct Index {
               })
               TopActionPill({
                 label: '锁',
+                a11yText: this.settings.isFrozen ? '恢复实时采样' : '锁定当前数据',
                 active: this.settings.isFrozen,
                 activeColor: this.palette().fair,
                 darkMode: this.settings.darkMode,
@@ -1588,6 +1602,7 @@ struct Index {
               })
               TopActionPill({
                 label: this.settings.darkMode ? '日' : '夜',
+                a11yText: this.settings.darkMode ? '切换为浅色主题' : '切换为深色主题',
                 active: this.settings.darkMode,
                 activeColor: this.palette().primary,
                 darkMode: this.settings.darkMode,
@@ -1597,6 +1612,7 @@ struct Index {
               })
               TopActionPill({
                 label: '设',
+                a11yText: '打开设置与离线导出',
                 active: false,
                 activeColor: this.palette().primary,
                 darkMode: this.settings.darkMode,

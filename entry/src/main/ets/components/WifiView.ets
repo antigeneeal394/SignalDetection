@@ -597,6 +597,7 @@ export struct WifiView {
                   .fontColor(this.palette().textPrimary)
                   .placeholderColor(this.palette().textMuted)
                   .backgroundColor(Color.Transparent)
+                  .enterKeyType(EnterKeyType.Search)
                   .padding({ left: 8, right: 4, top: 4, bottom: 4 })
                   .onChange((val: string) => {
                     this.onSearchQueryChange(val);
@@ -612,6 +613,7 @@ export struct WifiView {
                   .justifyContent(FlexAlign.Center)
                   .alignItems(VerticalAlign.Center)
                   .borderRadius(16)
+                  .accessibilityText('清空搜索关键词')
                   .scale({ x: 1, y: 1 })
                   .opacity(1)
                   .stateStyles({

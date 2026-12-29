@@ -50,8 +50,8 @@ Set-Location E:\DevEcoStudio\workspace\SignalDetection; git pull origin main
   "app": {
     "bundleName": "com.signaldetection.app",
     "vendor": "signalclear",
-    "versionCode": 1000001,
-    "versionName": "1.0.0",
+    "versionCode": 1000100,
+    "versionName": "1.1.0",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
   }
@@ -137,7 +137,7 @@ https://antigeneeal394.github.io/SignalDetection/privacy_policy.html
 进入 AGC → **「我的应用」→「清讯信号」→「版本信息（待提交）」**：
 
 ### 1. 软件版本上传
-- 上传第 5 节生成的 `SignalDetection-default-signed.app`（本次因已移除权限说明 `string.json` 中的敏感热搜词并合入最新合规修复，请**重新打包上传新 `.app`**；如 AGC 提示版本号需递增，请先将 `AppScope/app.json5` 中的 `versionCode` 调大）。
+- 上传第 5 节生成的 `SignalDetection-default-signed.app`（本次版本为 `v1.1.0`，`versionCode: 1000100`，高于被拒的 `1.0.0 / 1000001`，已移除权限说明 `string.json` 中的敏感热搜词并合入最新规范与流畅度修复）。
 
 ### 2. 应用商店基础文案（可直接复制，已移除敏感热搜词）
 - **应用名称**：`清讯信号`
@@ -151,8 +151,10 @@ https://antigeneeal394.github.io/SignalDetection/privacy_policy.html
   > 3. 位置与 GNSS 卫星定位：离线查看 WGS-84 经纬度、精度、海拔、方位罗盘、定位模式、TTFF、DOP、多星座 GNSS 极坐标星空图、C/N0 信噪比柱状图及 NMEA-0183 原始报文。
   > 4. 设备与电池信息：清晰呈现机型、存储空间、屏幕分辨率/刷新率、电池健康/电压/温度及 HarmonyOS 系统参数。
   > 5. 隐私与护眼设计：支持跟随系统 / 浅色 / 深色三种外观主题，内置「隐」一键隐私脱敏遮罩、「锁」画面冻结与「撤回同意并退出」功能，使用更安心。
-- **新版本特性（v1.0.0）**：
-  > 首个正式版本发布：支持双卡蜂窝信号检测、WiFi 2.4G/5G/6G 信道分析、GNSS 卫星星空图与 C/N0 柱状图、NMEA 报文查看、设备硬件状态检测及离线 TXT 诊断报告导出。
+- **新版本特性（v1.1.0）**：
+  > 1. 新增离线趋势极值/均值统计、WiFi FSPL 估算距离、信道拥挤度评分与关键词搜索、卫星 C/N0 信噪比柱状图、频段标签、定位模式/TTFF/DOP 解析。
+  > 2. 优化页面切换动画、按钮按压反馈、原生进度条平滑过渡、画布不可见休眠与半模态嵌套滚动，操作更流畅。
+  > 3. 完善屏幕朗读无障碍标签与权限说明文案，提升使用清晰度与合规性。
 - **应用分类**：实用工具（或 系统工具）
 - **应用图标**：上传仓库中的 `store_assets/app_icon_1024.png`（1024×1024 24位不透明 PNG）。
 - **应用截图**：上传第 2 节在鸿蒙真机上截取的 3–5 张实机界面图。

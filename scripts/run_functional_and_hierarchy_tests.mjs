@@ -1690,13 +1690,27 @@ ${body}
       assert.ok(privacyHtml.includes('--primary: #0B7A70') && privacyHtml.includes('--muted: #527073'));
       assert.ok(privacyHtml.includes('<a href="https://github.com/antigeneeal394/SignalDetection/issues"'));
 
-      // Release guide sync matches AppScope/app.json5 versionCode
+      // Release guide & cross-file version sync matches AppScope/app.json5 versionCode/versionName
       const vcMatch = appJson.match(/"versionCode"\s*:\s*(\d+)/);
-      assert.ok(vcMatch, 'versionCode must exist in AppScope/app.json5');
+      const vnMatch = appJson.match(/"versionName"\s*:\s*"([^"]+)"/);
+      assert.ok(vcMatch && vnMatch, 'versionCode and versionName must exist in AppScope/app.json5');
+      const entryOhPkg = read('entry/oh-package.json5');
+      assert.ok(entryOhPkg.includes(`"version": "${vnMatch[1]}"`), `entry/oh-package.json5 must match versionName ${vnMatch[1]}`);
+      assert.ok(indexSrc.includes(`SignalClear v${vnMatch[1]}`), `Index.ets must match versionName ${vnMatch[1]}`);
+      assert.ok(privacyHtml.includes(`v${vnMatch[1]}`), `docs/privacy_policy.html must match versionName ${vnMatch[1]}`);
       assert.ok(guideSrc.includes(`"versionCode": ${vcMatch[1]}`), `RELEASE_AND_APPGALLERY_GUIDE.md must match versionCode ${vcMatch[1]}`);
+      assert.ok(guideSrc.includes(`"versionName": "${vnMatch[1]}"`), `RELEASE_AND_APPGALLERY_GUIDE.md must match versionName ${vnMatch[1]}`);
+      assert.ok(guideSrc.includes(`新版本特性（v${vnMatch[1]}）`), `RELEASE_AND_APPGALLERY_GUIDE.md release notes must match v${vnMatch[1]}`);
       assert.ok(!guideSrc.includes('Mate 90 Pro'), 'RELEASE_AND_APPGALLERY_GUIDE.md must not hardcode Mate 90 Pro');
       assert.ok(guideSrc.includes('已发布') && guideSrc.includes('撤回同意并退出'));
       assert.ok(guideSrc.includes('其他大致位置信息') && guideSrc.includes('其他精确位置信息'), 'RELEASE_AND_APPGALLERY_GUIDE.md must document required location privacy labels');
+
+      // Hierarchy nestedScroll on Settings sheet root, NMEA sheet root, and NMEA inner Scroll
+      assert.equal((indexSrc.match(/scrollForward:\s*NestedScrollMode\.SELF_FIRST/g) || []).length, 3, 'All 3 Scroll containers inside bindSheets must declare NestedScrollMode.SELF_FIRST');
+      assert.equal((indexSrc.match(/\.accessibilityText\(/g) || []).length, 2, 'TopActionPill and BottomTabButton must declare accessibilityText');
+      assert.equal((indexSrc.slice(indexSrc.indexOf('\n  build() {')).match(/a11yText:/g) || []).length, 4, 'All 4 TopActionPill calls in build() must pass a11yText');
+      assert.ok(wifiSrc.includes('.enterKeyType(EnterKeyType.Search)'), 'WifiView search TextInput must use EnterKeyType.Search');
+      assert.ok(wifiSrc.includes(".accessibilityText('清空搜索关键词')"), 'WifiView clear search button must declare accessibilityText');
 
       // AppGallery 1.14 guard: keep flagged hot-search keyword out of app resources, UI, and store copy
       for (const rel of [
