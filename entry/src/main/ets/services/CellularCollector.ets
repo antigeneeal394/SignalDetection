@@ -108,15 +108,12 @@ export class CellularCollector {
       }
     }
 
-    const slotCount: number = 2;
-    const results: SimSlotState[] = [];
-    for (let slotIndex = 0; slotIndex < slotCount; slotIndex++) {
-      const prev: SimSlotState = slotIndex < previousSlots.length
-        ? previousSlots[slotIndex]
-        : createEmptySimSlot(slotIndex);
-      const updated: SimSlotState = await this.collectSingleSlot(slotIndex, defaultDataSlot, prev, now);
-      results.push(updated);
-    }
+    const prev0: SimSlotState = 0 < previousSlots.length ? previousSlots[0] : createEmptySimSlot(0);
+    const prev1: SimSlotState = 1 < previousSlots.length ? previousSlots[1] : createEmptySimSlot(1);
+    const results: SimSlotState[] = await Promise.all([
+      this.collectSingleSlot(0, defaultDataSlot, prev0, now),
+      this.collectSingleSlot(1, defaultDataSlot, prev1, now)
+    ]);
     return results;
   }
 
@@ -212,7 +209,7 @@ export class CellularCollector {
       // Signal info unavailable
     }
 
-    if (cellType === '-' && dataNetType !== '-') {
+    if (cellType === '-' && dataNetType !== '-' && dataNetType !== '未知') {
       cellType = dataNetType;
     }
 

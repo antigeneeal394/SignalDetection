@@ -1135,6 +1135,27 @@ try {
         assert.ok(xTicks[i].x - xTicks[i - 1].x >= 30, `X-axis ticks overlap: ${xTicks[i - 1].txt}@${xTicks[i - 1].x} vs ${xTicks[i].txt}@${xTicks[i].x}`);
       }
 
+      // Stacked strong AP clusters on CH1 must NOT overlap labels at the top ceiling (y=12)
+      const stackedAps = [];
+      for (let k = 0; k < 6; k++) {
+        stackedAps.push({
+          ssid: `Strong-${k}`, bssid: `22:33:44:55:66:${String(k).padStart(2, '0')}`,
+          rssi: -34 - k, frequencyMhz: 2412, channel: 1, bandwidthMhz: 20,
+          wifiStandard: 6, band: WifiBandFilter.BAND_24G, securityLabel: 'WPA2'
+        });
+      }
+      const stackedOps = await runCanvasDraw('entry/src/main/ets/components/WifiChannelCanvas.ets', {
+        accessPoints: stackedAps, bandFilter: WifiBandFilter.BAND_24G, darkMode: false, privacyMask: false
+      }, 340, 205);
+      const apLabels = (stackedOps.textCalls || []).filter((t) => t.txt.startsWith('Strong-'));
+      assert.ok(apLabels.length >= 1 && apLabels.length < 6, `Expected ceiling-colliding labels to be skipped, got ${apLabels.length}`);
+      for (let i = 0; i < apLabels.length; i++) {
+        for (let j = i + 1; j < apLabels.length; j++) {
+          const overlap = Math.abs(apLabels[i].x - apLabels[j].x) < 46 && Math.abs(apLabels[i].y - apLabels[j].y) < 12;
+          assert.ok(!overlap, `Stacked AP labels overlap: ${apLabels[i].txt}@(${apLabels[i].x},${apLabels[i].y}) vs ${apLabels[j].txt}@(${apLabels[j].x},${apLabels[j].y})`);
+        }
+      }
+
       // SatelliteSkyPlotCanvas (covers all 7 GnssConstellation variants incl. QZSS, SBAS & OTHER)
       const sats = [
         { svid: 1, constellation: GnssConstellation.GPS, azimuthDeg: 0, elevationDeg: 90, cn0DbHz: 40, carrierFrequencyMhz: 1575.42, hasAlmanac: true, hasEphemeris: true, usedInFix: true },
@@ -1358,6 +1379,7 @@ ${body}
       assert.equal(app.showMetricGuide, false);
       assert.equal(app.showPrivacyDialog, true);
       assert.equal(t.locStopCalls, prevWithdrawStops + 1, 'withdrawPrivacyConsentAndExit must stop locationCollector');
+      assert.equal(app.locationCollector, null, 'withdrawPrivacyConsentAndExit must discard collector instance');
       assert.equal(t.terminated, 1);
       assert.equal(storageMap.get('pref_privacyAccepted'), false);
       assert.equal(app.simSlots[0].carrierName, '未插卡', 'Withdrawal must clear in-memory data and discard async snapshot');
@@ -1366,9 +1388,21 @@ ${body}
       await app.requestLocationPermission();
       assert.equal(app.hasLocationPermission, false);
 
-      // Re-accept & test permission deny (dialogShown=true) -> stays false & stops collector
+      // Re-accept & flush initial async sampleAllOnce before fault-isolation checks
       t.collectSlots = async (prev) => prev;
       app.acceptPrivacyPolicy();
+      await new Promise((r) => setTimeout(r, 0));
+      // Fault isolation: WiFi rejection must NOT drop Cellular update, and vice versa
+      t.collectSlots = async (prev) => prev.map((s) => ({ ...s, carrierName: 'CellOk' }));
+      t.collectWifi = async () => { throw new Error('wifi boom'); };
+      await app.sampleAllOnce();
+      assert.equal(app.simSlots[0].carrierName, 'CellOk', 'WiFi failure must not block cellular state update');
+      t.collectSlots = async () => { throw new Error('cell boom'); };
+      t.collectWifi = async (prev) => ({ ...prev, wifiEnabled: true });
+      await app.sampleAllOnce();
+      assert.equal(app.wifiState.wifiEnabled, true, 'Cellular failure must not block WiFi state update');
+      t.collectSlots = async (prev) => prev;
+      t.collectWifi = async (prev) => prev;
       const prevDenyStops = t.locStopCalls;
       await app.requestLocationPermission();
       assert.equal(app.hasLocationPermission, false);
@@ -1760,6 +1794,12 @@ ${body}
       assert.ok(settingsSrc.includes("Text('隐私声明与权限使用说明')") && settingsSrc.includes('.layoutWeight(1)') && settingsSrc.includes('.maxLines(2)') && settingsSrc.includes('.flexShrink(0)'), 'Settings privacy row must prevent overlap under compact widths and large fonts');
       assert.equal((cellSrc.match(/\.textOverflow\(\{ overflow: TextOverflow\.Ellipsis \}\)/g) || []).length >= 10, true, 'CellularView must keep ellipsis guards on selector/slot/table texts');
       assert.ok(indexSrc.slice(indexSrc.indexOf('struct BottomTabButton'), indexSrc.indexOf('@Entry')).includes('.maxLines(1)\n        .textOverflow({ overflow: TextOverflow.Ellipsis })'), 'BottomTabButton label must guard against wrapping');
+      const cellCollectorSrc = read('entry/src/main/ets/services/CellularCollector.ets');
+      assert.ok(cellCollectorSrc.includes('await Promise.all([') && cellCollectorSrc.includes("dataNetType !== '未知'"), 'CellularCollector must poll both SIM slots concurrently and avoid overwriting cellType with 未知');
+      assert.ok(cellSrc.includes('out.slice(out.length - 30)') && wifiSrc.includes('out.slice(out.length - 30)'), 'CellularView and WifiView must align trend summary series to the 30 plotted points');
+      assert.ok(/\.onAnimationStart\([\s\S]{0,180}flushPendingLocationState\(\)/.test(indexSrc), 'onAnimationStart must flush pendingLocationState before showing LOCATION tab');
+      assert.ok(devSrc.includes('.flexShrink(0)') && locSrc.includes('.flexShrink(0)') && wifiSrc.includes('.flexShrink(0)'), 'Badges across DeviceView, LocationView, and WifiView must protect against squeeze via flexShrink(0)');
+      assert.ok(wifiSrc.includes('WifiStandardBadge') && wifiSrc.slice(wifiSrc.indexOf('struct WifiStandardBadge'), wifiSrc.indexOf('export struct WifiView')).includes('.maxLines(1)'), 'WifiStandardBadge text must stay single-line');
 
       // AppGallery 1.14 guard: keep flagged hot-search keyword out of app resources, UI, and store copy
       for (const rel of [

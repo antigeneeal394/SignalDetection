@@ -59,6 +59,7 @@ export struct DeviceView {
               .borderRadius(8)
               .backgroundColor(this.palette().primarySoft)
               .maxLines(1)
+              .flexShrink(0)
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
@@ -118,6 +119,8 @@ export struct DeviceView {
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.palette().textPrimary)
                 .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
+                .flexShrink(0)
             }
             .width('100%')
 
@@ -166,6 +169,7 @@ export struct DeviceView {
               .borderRadius(50)
               .backgroundColor(this.batteryBadgeBg())
               .maxLines(1)
+              .flexShrink(0)
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)

@@ -119,6 +119,9 @@ export struct CellularView {
         out.push(sample.sinr);
       }
     }
+    if (out.length > 30) {
+      return out.slice(out.length - 30);
+    }
     return out;
   }
 

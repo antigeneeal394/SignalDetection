@@ -374,6 +374,16 @@ export struct WifiChannelCanvas {
       }
 
       ly = Math.max(12, ly);
+      let finalCollision: boolean = false;
+      for (let p = 0; p < placed.length; p++) {
+        if (Math.abs(placed[p].x - cx) < 46 && Math.abs(placed[p].y - ly) < 12) {
+          finalCollision = true;
+          break;
+        }
+      }
+      if (finalCollision) {
+        continue;
+      }
       placed.push({ x: cx, y: ly });
       this.ctx.fillStyle = item.color;
       this.ctx.fillText(item.label, cx, ly);

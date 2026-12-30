@@ -318,6 +318,7 @@ struct Index {
     this.pendingLocationState = null;
     if (this.locationCollector !== null) {
       this.locationCollector.stop();
+      this.locationCollector = null;
     }
     this.privacyAccepted = false;
     this.hasLocationPermission = false;
@@ -645,9 +646,10 @@ struct Index {
       const realDevice: DeviceTabState = this.deviceCollector.collect(filesDir);
       const slotsPromise: Promise<SimSlotState[]> = this.cellularCollector.collectSlots(this.simSlots);
       const wifiPromise: Promise<WifiTabState> = this.wifiCollector.collect(this.wifiState, this.hasLocationPermission);
-      wifiPromise.catch(() => this.wifiState);
-      const nextSlots: SimSlotState[] = await slotsPromise;
-      const nextWifi: WifiTabState = await wifiPromise;
+      const safeSlotsPromise: Promise<SimSlotState[]> = slotsPromise.catch(() => this.simSlots);
+      const safeWifiPromise: Promise<WifiTabState> = wifiPromise.catch(() => this.wifiState);
+      const nextSlots: SimSlotState[] = await safeSlotsPromise;
+      const nextWifi: WifiTabState = await safeWifiPromise;
       if (!this.settings.isFrozen && this.privacyAccepted) {
         this.simSlots = nextSlots;
         this.wifiState = nextWifi;
@@ -1790,7 +1792,11 @@ struct Index {
         .layoutWeight(1)
         .width('100%')
         .onAnimationStart((_index: number, targetIndex: number) => {
-          this.activeTab = this.tabFromIndex(targetIndex);
+          const nextTab: AppTab = this.tabFromIndex(targetIndex);
+          if (nextTab === AppTab.LOCATION) {
+            this.flushPendingLocationState();
+          }
+          this.activeTab = nextTab;
         })
         .onChange((idx: number) => {
           this.switchTab(this.tabFromIndex(idx), false);

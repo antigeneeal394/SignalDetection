@@ -178,6 +178,7 @@ export struct LocationView {
                 .borderRadius(8)
                 .backgroundColor(this.palette().primarySoft)
                 .maxLines(1)
+                .flexShrink(0)
 
               if (this.location.latitude !== null && this.location.longitude !== null) {
                 Row() {
@@ -355,6 +356,7 @@ export struct LocationView {
               .borderRadius(50)
               .backgroundColor(this.palette().primarySoft)
               .maxLines(1)
+              .flexShrink(0)
           }
           .width('100%')
           .alignItems(VerticalAlign.Center)
@@ -435,6 +437,7 @@ export struct LocationView {
                 Text(`${item.constellation} ${item.used}/${item.total}`)
                   .fontSize(11)
                   .fontColor(this.palette().textPrimary)
+                  .maxLines(1)
               }
               .padding({ left: 9, right: 9, top: 4, bottom: 4 })
               .margin({ right: 6, bottom: 6 })

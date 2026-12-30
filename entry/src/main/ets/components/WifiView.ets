@@ -71,6 +71,7 @@ struct WifiStandardBadge {
         .fontSize(10)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.badgeFg())
+        .maxLines(1)
     }
     .constraintSize({ minWidth: 22, minHeight: 22 })
     .padding({ left: 4, right: 4, top: 2, bottom: 2 })
@@ -108,6 +109,9 @@ export struct WifiView {
     const out: number[] = [];
     for (let i = 0; i < this.wifi.history.length; i++) {
       out.push(this.wifi.history[i].rssi);
+    }
+    if (out.length > 30) {
+      return out.slice(out.length - 30);
     }
     return out;
   }
@@ -248,6 +252,7 @@ export struct WifiView {
                 .borderRadius(50)
                 .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(this.wifi.connected.rssi)))
                 .maxLines(1)
+                .flexShrink(0)
             }
           }
           .width('100%')
@@ -690,6 +695,8 @@ export struct WifiView {
                         .padding({ left: 5, right: 5, top: 1, bottom: 1 })
                         .borderRadius(5)
                         .backgroundColor(this.palette().subtleTile)
+                        .maxLines(1)
+                        .flexShrink(0)
                     }
                     .width('100%')
                     Text(
@@ -712,6 +719,7 @@ export struct WifiView {
                     .borderRadius(8)
                     .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeWifiRssi(ap.rssi)))
                     .maxLines(1)
+                    .flexShrink(0)
                 }
                 .width('100%')
                 .padding({ top: 9, bottom: 9 })
@@ -743,6 +751,8 @@ export struct WifiView {
                           .padding({ left: 6, right: 6, top: 1, bottom: 1 })
                           .borderRadius(6)
                           .backgroundColor(this.palette().primarySoft)
+                          .maxLines(1)
+                          .flexShrink(0)
                       }
                     }
                     .width('100%')
