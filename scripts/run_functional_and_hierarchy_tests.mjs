@@ -1747,6 +1747,20 @@ ${body}
       assert.ok(wifiSrc.includes('.maxLength(64)'), 'WifiView search TextInput must cap pasted query length');
       assert.ok(wifiSrc.includes(".accessibilityText('清空搜索关键词')"), 'WifiView clear search button must declare accessibilityText');
 
+      // Deep UI adaptation guards: top-aligned tab Scrolls, aligned channel ratings, compact headers, overlay scrollbars, privacy row, and X-axis maxLines
+      for (const [name, src] of [['CellularView', cellSrc], ['WifiView', wifiSrc], ['LocationView', locSrc], ['DeviceView', devSrc]]) {
+        assert.ok(src.includes('.align(Alignment.Top)\n    .scrollBar(BarState.Off)'), `${name} root Scroll must anchor content to Alignment.Top`);
+      }
+      assert.ok(wifiSrc.includes('.visibility(item.recommended ? Visibility.Visible : Visibility.Hidden)'), 'WifiView 优 badge must reserve equal height across all 4 channel tiles');
+      assert.ok(wifiSrc.includes('.alignItems(VerticalAlign.Top)'), 'WifiView channelRatings Row must align tiles to VerticalAlign.Top');
+      assert.ok(cellSrc.includes("Text('BAND').fontSize(this.isCompact ? 10 : 11)"), 'CellularView neighbor table headers must shrink to 10fp on compact widths');
+      assert.ok(locSrc.includes("Text('频段/MHz').fontSize(this.isCompact ? 10 : 11)"), 'LocationView satellite table headers must shrink to 10fp on compact widths');
+      assert.equal((trendSrc.match(/\.maxLines\(1\)/g) || []).length >= 4, true, 'SignalTrendCanvas X-axis tick labels must declare maxLines(1)');
+      assert.equal((indexSrc.match(/\.scrollBar\(BarState\.Auto\)\s*\n\s*\.edgeEffect\(EdgeEffect\.Spring\)/g) || []).length, 2, 'Both overlay inner Scrolls must show BarState.Auto with EdgeEffect.Spring');
+      assert.ok(settingsSrc.includes("Text('隐私声明与权限使用说明')") && settingsSrc.includes('.layoutWeight(1)') && settingsSrc.includes('.maxLines(2)') && settingsSrc.includes('.flexShrink(0)'), 'Settings privacy row must prevent overlap under compact widths and large fonts');
+      assert.equal((cellSrc.match(/\.textOverflow\(\{ overflow: TextOverflow\.Ellipsis \}\)/g) || []).length >= 10, true, 'CellularView must keep ellipsis guards on selector/slot/table texts');
+      assert.ok(indexSrc.slice(indexSrc.indexOf('struct BottomTabButton'), indexSrc.indexOf('@Entry')).includes('.maxLines(1)\n        .textOverflow({ overflow: TextOverflow.Ellipsis })'), 'BottomTabButton label must guard against wrapping');
+
       // AppGallery 1.14 guard: keep flagged hot-search keyword out of app resources, UI, and store copy
       for (const rel of [
         'entry/src/main/resources/base/element/string.json',

@@ -273,6 +273,7 @@ export struct DeviceView {
       .width('100%')
       .alignItems(HorizontalAlign.Center)
     }
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')

@@ -205,13 +205,13 @@ export struct SignalTrendCanvas {
         })
 
       Row() {
-        Text(`${this.timeSpanSec()}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`${this.timeSpanSec()}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted).maxLines(1)
         Blank()
-        Text(`${Math.round((this.timeSpanSec() * 2) / 3)}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`${Math.round((this.timeSpanSec() * 2) / 3)}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted).maxLines(1)
         Blank()
-        Text(`${Math.round(this.timeSpanSec() / 3)}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`${Math.round(this.timeSpanSec() / 3)}s前`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted).maxLines(1)
         Blank()
-        Text(`现在 (${this.unit})`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted)
+        Text(`现在 (${this.unit})`).fontSize(10).fontColor(FreshTheme.palette(this.darkMode).textMuted).maxLines(1)
       }
       .width('100%')
       .padding({ left: 34, right: 8 })

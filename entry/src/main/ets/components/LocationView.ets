@@ -555,11 +555,11 @@ export struct LocationView {
               .backgroundColor(this.palette().subtleTile)
           } else {
             Row() {
-              Text('类型/ID').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).maxLines(1)
-              Text('方位/高度').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.35).textAlign(TextAlign.Center).maxLines(1)
-              Text('频段/MHz').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center).maxLines(1)
-              Text('信噪比').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
-              Text('历/星/用').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End).maxLines(1)
+              Text('类型/ID').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('方位/高度').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.35).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('频段/MHz').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('信噪比').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('历/星/用').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .width('100%')
             .padding({ left: this.isCompact ? 4 : 8, right: this.isCompact ? 4 : 8, top: 7, bottom: 7 })
@@ -648,6 +648,7 @@ export struct LocationView {
       .width('100%')
       .alignItems(HorizontalAlign.Center)
     }
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')

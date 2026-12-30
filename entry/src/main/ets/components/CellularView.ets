@@ -30,13 +30,19 @@ struct SignalSelectorTile {
         .fontSize(11)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.selected ? this.palette().primary : this.palette().textSecondary)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
       Text(this.valText)
         .fontSize(18)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.valText === '-' ? this.palette().textMuted : FreshTheme.qualityFg(this.palette(), this.quality))
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
       Text(this.unit)
         .fontSize(10)
         .fontColor(this.palette().textMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%')
     .padding({ top: 10, bottom: 10, left: 8, right: 8 })
@@ -202,6 +208,8 @@ export struct CellularView {
                 .fontSize(13)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.selectedSimSlot === slot.slotIndex ? this.palette().onPrimary : this.palette().textPrimary)
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis })
               Text(slot.hasSim ? slot.carrierName : '未插卡')
                 .fontSize(11)
                 .fontColor(this.selectedSimSlot === slot.slotIndex ? this.palette().onPrimary : this.palette().textMuted)
@@ -297,6 +305,8 @@ export struct CellularView {
                     .padding({ left: 6, right: 6, top: 2, bottom: 2 })
                     .borderRadius(6)
                     .backgroundColor(this.palette().fairBg)
+                    .maxLines(1)
+                    .flexShrink(0)
                 }
               }
               Text(
@@ -323,6 +333,7 @@ export struct CellularView {
                   .fontSize(12)
                   .fontWeight(FontWeight.Bold)
                   .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeRsrp(this.currentSlot().servingCell.rsrp)))
+                  .maxLines(1)
               }
               .alignItems(HorizontalAlign.End)
             }
@@ -349,6 +360,7 @@ export struct CellularView {
                 .padding({ left: 9, right: 9, top: 4, bottom: 4 })
                 .borderRadius(10)
                 .backgroundColor(this.palette().primarySoft)
+                .maxLines(1)
             }
           }
           .width('100%')
@@ -561,6 +573,8 @@ export struct CellularView {
               .borderRadius(50)
               .backgroundColor(this.palette().subtleTile)
               .border({ width: 0.8, color: this.palette().border })
+              .maxLines(1)
+              .flexShrink(0)
           }
           .width('100%')
 
@@ -575,12 +589,12 @@ export struct CellularView {
               .backgroundColor(this.palette().subtleTile)
           } else {
             Row() {
-              Text('BAND').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).maxLines(1)
-              Text('频点').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1)
-              Text('PCI').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
-              Text('RSSI').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
-              Text('RSRP').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center).maxLines(1)
-              Text('RSRQ').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
+              Text('BAND').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('频点').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('PCI').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('RSSI').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('RSRP').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.15).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text('RSRQ').fontSize(this.isCompact ? 10 : 11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             }
             .width('100%')
             .padding({ left: this.isCompact ? 4 : 8, right: this.isCompact ? 4 : 8, top: 7, bottom: 7 })
@@ -663,6 +677,7 @@ export struct CellularView {
       .width('100%')
       .alignItems(HorizontalAlign.Center)
     }
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')

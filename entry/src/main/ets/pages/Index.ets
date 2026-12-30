@@ -96,10 +96,13 @@ struct BottomTabButton {
         .fontSize(15)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.active ? this.palette().primary : this.palette().textMuted)
+        .maxLines(1)
       Text(this.label)
         .fontSize(11)
         .fontWeight(this.active ? FontWeight.Bold : FontWeight.Medium)
         .fontColor(this.active ? this.palette().primary : this.palette().textMuted)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
     }
     .width('100%')
     .constraintSize({ minHeight: 48 })
@@ -1148,11 +1151,17 @@ struct Index {
             .fontSize(13)
             .fontWeight(FontWeight.Medium)
             .fontColor(this.palette().textPrimary)
-          Blank()
+            .layoutWeight(1)
+            .maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ right: 8 })
           Text('查看 ›')
             .fontSize(12.5)
             .fontColor(this.palette().primary)
+            .maxLines(1)
+            .flexShrink(0)
         }
+        .alignItems(VerticalAlign.Center)
         .width('100%')
         .padding({ left: 14, right: 14, top: 12, bottom: 12 })
         .borderRadius(14)
@@ -1364,7 +1373,8 @@ struct Index {
           .alignItems(HorizontalAlign.Start)
           .width('100%')
         }
-        .scrollBar(BarState.Off)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring)
         .flexShrink(1)
         .width('100%')
 
@@ -1477,7 +1487,8 @@ struct Index {
           .alignItems(HorizontalAlign.Start)
           .width('100%')
         }
-        .scrollBar(BarState.Off)
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring)
         .flexShrink(1)
         .width('100%')
 

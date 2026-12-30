@@ -490,16 +490,15 @@ export struct WifiView {
                       .color(this.ratingFg(item.score))
                       .backgroundColor(this.palette().divider)
                       .style({ strokeWidth: 4, enableSmoothEffect: true })
-                    if (item.recommended) {
-                      Text('优')
-                        .fontSize(9)
-                        .fontWeight(FontWeight.Bold)
-                        .fontColor(this.palette().onPrimary)
-                        .padding({ left: 5, right: 5, top: 1, bottom: 1 })
-                        .borderRadius(4)
-                        .backgroundColor(this.ratingFg(item.score))
-                        .maxLines(1)
-                    }
+                    Text('优')
+                      .fontSize(9)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.palette().onPrimary)
+                      .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+                      .borderRadius(4)
+                      .backgroundColor(this.ratingFg(item.score))
+                      .maxLines(1)
+                      .visibility(item.recommended ? Visibility.Visible : Visibility.Hidden)
                   }
                   .alignItems(HorizontalAlign.Center)
                   .layoutWeight(1)
@@ -511,6 +510,7 @@ export struct WifiView {
                 }, (item: ChannelRating) => `cr_${item.band}_${item.channel}_${item.score}_${item.recommended}_${item.apCount}_${this.darkMode}`)
               }
               .width('100%')
+              .alignItems(VerticalAlign.Top)
             }
             .alignItems(HorizontalAlign.Start)
             .width('100%')
@@ -823,6 +823,7 @@ export struct WifiView {
       .width('100%')
       .alignItems(HorizontalAlign.Center)
     }
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .width('100%')
