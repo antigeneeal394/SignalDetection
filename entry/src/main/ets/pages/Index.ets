@@ -37,6 +37,7 @@ struct TopActionPill {
   @Prop active: boolean = false;
   @Prop activeColor: string = '#0B7A70';
   @Prop darkMode: boolean = false;
+  @Prop compact: boolean = false;
   onTap: () => void = () => {};
 
   private palette(): FreshPalette {
@@ -51,8 +52,8 @@ struct TopActionPill {
         .fontColor(this.active ? this.activeColor : this.palette().textSecondary)
         .maxLines(1)
     }
-    .constraintSize({ minWidth: 38, minHeight: 38 })
-    .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+    .constraintSize({ minWidth: this.compact ? 36 : 38, minHeight: this.compact ? 36 : 38 })
+    .padding({ left: this.compact ? 4 : 6, right: this.compact ? 4 : 6, top: 4, bottom: 4 })
     .borderRadius(19)
     .justifyContent(FlexAlign.Center)
     .backgroundColor(this.active ? this.palette().primarySoft : this.palette().subtleTile)
@@ -190,6 +191,8 @@ struct Index {
   @State showMetricGuide: boolean = false;
   @State privacyAccepted: boolean = false;
   @State showPrivacyDialog: boolean = false;
+  @State windowWidthVp: number = 360;
+  @State windowHeightVp: number = 780;
 
   private readonly refreshOptions: number[] = [1, 2, 3, 5];
   private readonly themeModes: string[] = ['system', 'light', 'dark'];
@@ -203,6 +206,14 @@ struct Index {
   private pendingLocationTimerId: number = -1;
   private lastLocationEmitMs: number = 0;
   private isSampling: boolean = false;
+
+  private isCompactWidth(): boolean {
+    return this.windowWidthVp < 350;
+  }
+
+  private nmeaScrollMaxHeight(): number {
+    return Math.max(120, Math.min(260, Math.round(this.windowHeightVp * 0.42)));
+  }
 
   private palette(): FreshPalette {
     return FreshTheme.palette(this.settings.darkMode);
@@ -1174,8 +1185,10 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('100%')
-      .padding({ left: 20, right: 20, top: 8, bottom: 28 })
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: this.isCompactWidth() ? 14 : 20, right: this.isCompactWidth() ? 14 : 20, top: 8, bottom: 28 })
     }
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .nestedScroll({
@@ -1226,7 +1239,7 @@ struct Index {
             .width('100%')
           }
           .width('100%')
-          .height(240)
+          .constraintSize({ minHeight: 120, maxHeight: this.nmeaScrollMaxHeight() })
           .nestedScroll({
             scrollForward: NestedScrollMode.SELF_FIRST,
             scrollBackward: NestedScrollMode.SELF_FIRST
@@ -1268,8 +1281,10 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('100%')
-      .padding({ left: 18, right: 18, top: 8, bottom: 24 })
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: this.isCompactWidth() ? 14 : 18, right: this.isCompactWidth() ? 14 : 18, top: 8, bottom: 24 })
     }
+    .align(Alignment.Top)
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
     .nestedScroll({
@@ -1368,8 +1383,8 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('86%')
-      .constraintSize({ maxHeight: '86%' })
-      .padding(18)
+      .constraintSize({ maxWidth: 460, maxHeight: '86%' })
+      .padding(this.isCompactWidth() ? 14 : 18)
       .borderRadius(22)
       .backgroundColor(this.palette().card)
       .border({ width: 1, color: this.palette().border })
@@ -1528,8 +1543,8 @@ struct Index {
       }
       .alignItems(HorizontalAlign.Start)
       .width('88%')
-      .constraintSize({ maxHeight: '86%' })
-      .padding(18)
+      .constraintSize({ maxWidth: 460, maxHeight: '86%' })
+      .padding(this.isCompactWidth() ? 14 : 18)
       .borderRadius(22)
       .backgroundColor(this.palette().card)
       .border({ width: 1, color: this.palette().border })
@@ -1550,10 +1565,10 @@ struct Index {
       Column() {
         // Fresh Mint-Teal Top App Bar
         Column() {
-          Row({ space: 8 }) {
-            Row({ space: 6 }) {
+          Row({ space: this.isCompactWidth() ? 6 : 8 }) {
+            Row({ space: this.isCompactWidth() ? 5 : 6 }) {
               Text('清讯信号')
-                .fontSize(18)
+                .fontSize(this.isCompactWidth() ? 16 : 18)
                 .fontWeight(FontWeight.Bold)
                 .fontColor(this.palette().textPrimary)
                 .maxLines(1)
@@ -1572,20 +1587,22 @@ struct Index {
                   .fontColor(this.palette().primary)
                   .maxLines(1)
               }
-              .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+              .padding({ left: this.isCompactWidth() ? 6 : 8, right: this.isCompactWidth() ? 6 : 8, top: 3, bottom: 3 })
               .borderRadius(50)
               .backgroundColor(this.palette().primarySoft)
+              .flexShrink(0)
             }
             .alignItems(VerticalAlign.Center)
             .layoutWeight(1)
 
-            Row({ space: 6 }) {
+            Row({ space: this.isCompactWidth() ? 4 : 6 }) {
               TopActionPill({
                 label: '隐',
                 a11yText: this.settings.privacyMaskEnabled ? '关闭隐私遮罩' : '开启隐私遮罩',
                 active: this.settings.privacyMaskEnabled,
                 activeColor: this.palette().primary,
                 darkMode: this.settings.darkMode,
+                compact: this.isCompactWidth(),
                 onTap: () => {
                   this.togglePrivacyMask();
                 }
@@ -1596,6 +1613,7 @@ struct Index {
                 active: this.settings.isFrozen,
                 activeColor: this.palette().fair,
                 darkMode: this.settings.darkMode,
+                compact: this.isCompactWidth(),
                 onTap: () => {
                   this.toggleFreeze();
                 }
@@ -1606,6 +1624,7 @@ struct Index {
                 active: this.settings.darkMode,
                 activeColor: this.palette().primary,
                 darkMode: this.settings.darkMode,
+                compact: this.isCompactWidth(),
                 onTap: () => {
                   this.toggleDarkMode();
                 }
@@ -1616,6 +1635,7 @@ struct Index {
                 active: false,
                 activeColor: this.palette().primary,
                 darkMode: this.settings.darkMode,
+                compact: this.isCompactWidth(),
                 onTap: () => {
                   this.showSettingsSheet = true;
                 }
@@ -1623,12 +1643,14 @@ struct Index {
             }
           }
           .width('100%')
+          .constraintSize({ maxWidth: 680 })
           .alignItems(VerticalAlign.Center)
-          .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+          .padding({ left: this.isCompactWidth() ? 12 : 16, right: this.isCompactWidth() ? 12 : 16, top: 10, bottom: 10 })
 
           Divider().strokeWidth(0.7).color(this.palette().divider)
         }
         .width('100%')
+        .alignItems(HorizontalAlign.Center)
         .backgroundColor(this.palette().card)
         .bindSheet($$this.showSettingsSheet, this.SettingsSheetBuilder(), {
           height: SheetSize.LARGE,
@@ -1650,6 +1672,7 @@ struct Index {
               hasLocationPermission: this.hasLocationPermission,
               refreshIntervalSec: this.settings.refreshIntervalSec,
               isActive: this.activeTab === AppTab.CELLULAR,
+              isCompact: this.isCompactWidth(),
               onSelectSlot: (idx: number) => {
                 this.selectedSimSlot = idx;
               },
@@ -1682,6 +1705,7 @@ struct Index {
               hasLocationPermission: this.hasLocationPermission,
               refreshIntervalSec: this.settings.refreshIntervalSec,
               isActive: this.activeTab === AppTab.WIFI,
+              isCompact: this.isCompactWidth(),
               onSelectBand: (b: WifiBandFilter) => {
                 this.wifiBandFilter = b;
               },
@@ -1718,6 +1742,7 @@ struct Index {
               darkMode: this.settings.darkMode,
               hasLocationPermission: this.hasLocationPermission,
               isActive: this.activeTab === AppTab.LOCATION,
+              isCompact: this.isCompactWidth(),
               onToggleUsedOnly: (usedOnly: boolean) => {
                 this.locationUsedOnly = usedOnly;
               },
@@ -1742,7 +1767,8 @@ struct Index {
           TabContent() {
             DeviceView({
               device: this.deviceState,
-              darkMode: this.settings.darkMode
+              darkMode: this.settings.darkMode,
+              isCompact: this.isCompactWidth()
             })
           }
         }
@@ -1801,9 +1827,11 @@ struct Index {
             }).layoutWeight(1)
           }
           .width('100%')
+          .constraintSize({ maxWidth: 680 })
           .padding({ left: 10, right: 10, top: 6, bottom: 8 })
         }
         .width('100%')
+        .alignItems(HorizontalAlign.Center)
         .backgroundColor(this.palette().card)
         .bindSheet($$this.showNmeaSheet, this.NmeaSheetBuilder(), {
           detents: [SheetSize.MEDIUM, SheetSize.LARGE],
@@ -1825,5 +1853,15 @@ struct Index {
     }
     .width('100%')
     .height('100%')
+    .onAreaChange((_oldArea: Area, newArea: Area) => {
+      const nextW: number = Number(newArea.width);
+      const nextH: number = Number(newArea.height);
+      if (Number.isFinite(nextW) && nextW > 0 && Math.abs(nextW - this.windowWidthVp) > 0.5) {
+        this.windowWidthVp = nextW;
+      }
+      if (Number.isFinite(nextH) && nextH > 0 && Math.abs(nextH - this.windowHeightVp) > 0.5) {
+        this.windowHeightVp = nextH;
+      }
+    })
   }
 }

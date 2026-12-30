@@ -26,6 +26,7 @@ export struct LocationView {
   @Prop darkMode: boolean = false;
   @Prop hasLocationPermission: boolean = false;
   @Prop isActive: boolean = true;
+  @Prop isCompact: boolean = false;
 
   onToggleUsedOnly: (usedOnly: boolean) => void = () => {};
   onSelectChartMode: (mode: LocationChartMode) => void = () => {};
@@ -112,7 +113,8 @@ export struct LocationView {
 
   build() {
     Scroll() {
-      Column({ space: 12 }) {
+      Column() {
+        Column({ space: 12 }) {
         if (!this.hasLocationPermission) {
           Row({ space: 10 }) {
             Text('授予精确定位权限以接收离线 GNSS 卫星与 NMEA 原始报文')
@@ -314,7 +316,7 @@ export struct LocationView {
           .width('100%')
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -461,7 +463,7 @@ export struct LocationView {
           .width('100%')
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -560,7 +562,7 @@ export struct LocationView {
               Text('历/星/用').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(1.05).textAlign(TextAlign.End).maxLines(1)
             }
             .width('100%')
-            .padding({ left: 8, right: 8, top: 7, bottom: 7 })
+            .padding({ left: this.isCompact ? 4 : 8, right: this.isCompact ? 4 : 8, top: 7, bottom: 7 })
             .borderRadius(10)
             .backgroundColor(this.palette().subtleTile)
 
@@ -571,14 +573,14 @@ export struct LocationView {
                 }
 
                 Row() {
-                  Row({ space: 5 }) {
+                  Row({ space: 4 }) {
                     Column()
                       .width(7)
                       .height(7)
                       .borderRadius(3.5)
                       .backgroundColor(FreshTheme.constellationColor(this.palette(), sat.constellation))
                     Text(`${sat.constellation} ${sat.svid}`)
-                      .fontSize(12)
+                      .fontSize(this.isCompact ? 11 : 12)
                       .fontWeight(FontWeight.Medium)
                       .fontColor(this.palette().textPrimary)
                       .maxLines(1)
@@ -587,7 +589,7 @@ export struct LocationView {
                   .layoutWeight(1.25)
 
                   Text(`${sat.azimuthDeg.toFixed(0)}° / ${sat.elevationDeg.toFixed(0)}°`)
-                    .fontSize(12)
+                    .fontSize(this.isCompact ? 11 : 12)
                     .fontColor(this.palette().textSecondary)
                     .textAlign(TextAlign.Center)
                     .maxLines(1)
@@ -595,7 +597,7 @@ export struct LocationView {
 
                   Column({ space: 1 }) {
                     Text(sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-')
-                      .fontSize(11.5)
+                      .fontSize(this.isCompact ? 10.5 : 11.5)
                       .fontColor(this.palette().textSecondary)
                       .maxLines(1)
                     if (SignalConverters.gnssBandLabel(sat.constellation, sat.carrierFrequencyMhz).length > 0) {
@@ -610,7 +612,7 @@ export struct LocationView {
                   .layoutWeight(1.15)
 
                   Text(sat.cn0DbHz.toFixed(1))
-                    .fontSize(12)
+                    .fontSize(this.isCompact ? 11 : 12)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(this.snrColor(sat.cn0DbHz))
                     .textAlign(TextAlign.Center)
@@ -618,7 +620,7 @@ export struct LocationView {
                     .layoutWeight(0.9)
 
                   Text(`${sat.hasAlmanac ? '✓' : '-'} ${sat.hasEphemeris ? '✓' : '-'} ${sat.usedInFix ? '✓' : '-'}`)
-                    .fontSize(12)
+                    .fontSize(this.isCompact ? 11 : 12)
                     .fontWeight(FontWeight.Bold)
                     .fontColor(sat.usedInFix ? this.palette().excellent : this.palette().textMuted)
                     .textAlign(TextAlign.End)
@@ -626,21 +628,25 @@ export struct LocationView {
                     .layoutWeight(1.05)
                 }
                 .width('100%')
-                .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+                .padding({ left: this.isCompact ? 4 : 8, right: this.isCompact ? 4 : 8, top: 8, bottom: 8 })
                 .alignItems(VerticalAlign.Center)
               }
             }, (sat: SatelliteInfo, idx: number) => `sat_${idx}_${sat.constellation}_${sat.svid}_${sat.cn0DbHz.toFixed(1)}_${sat.usedInFix}_${sat.hasEphemeris}_${sat.hasAlmanac}_${sat.azimuthDeg.toFixed(0)}_${sat.elevationDeg.toFixed(0)}_${sat.carrierFrequencyMhz !== null ? sat.carrierFrequencyMhz.toFixed(1) : '-'}_${this.darkMode}`)
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
         .margin({ bottom: 12 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: this.isCompact ? 12 : 16, right: this.isCompact ? 12 : 16, top: 12, bottom: 12 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
     }
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)

@@ -77,6 +77,7 @@ export struct CellularView {
   @Prop hasLocationPermission: boolean = false;
   @Prop refreshIntervalSec: number = 2;
   @Prop isActive: boolean = true;
+  @Prop isCompact: boolean = false;
 
   onSelectSlot: (idx: number) => void = () => {};
   onSelectMetric: (metric: CellularMetricType) => void = () => {};
@@ -159,7 +160,8 @@ export struct CellularView {
 
   build() {
     Scroll() {
-      Column({ space: 12 }) {
+      Column() {
+        Column({ space: 12 }) {
         // Permission banner if location not granted yet
         if (!this.hasLocationPermission) {
           Column({ space: 10 }) {
@@ -186,7 +188,7 @@ export struct CellularView {
           }
           .alignItems(HorizontalAlign.Start)
           .width('100%')
-          .padding(16)
+          .padding(this.isCompact ? 12 : 16)
           .borderRadius(20)
           .backgroundColor(this.palette().card)
           .border({ width: 1, color: this.palette().border })
@@ -329,7 +331,7 @@ export struct CellularView {
           .alignItems(VerticalAlign.Center)
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -429,7 +431,7 @@ export struct CellularView {
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -542,7 +544,7 @@ export struct CellularView {
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -581,7 +583,7 @@ export struct CellularView {
               Text('RSRQ').fontSize(11).fontWeight(FontWeight.Bold).fontColor(this.palette().textMuted).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
             }
             .width('100%')
-            .padding({ left: 8, right: 8, top: 7, bottom: 7 })
+            .padding({ left: this.isCompact ? 4 : 8, right: this.isCompact ? 4 : 8, top: 7, bottom: 7 })
             .borderRadius(10)
             .backgroundColor(this.palette().subtleTile)
 
@@ -592,16 +594,16 @@ export struct CellularView {
                 }
 
                 Row() {
-                  Text(nc.band).fontSize(12).fontWeight(FontWeight.Bold).fontColor(this.palette().primary).layoutWeight(1.05).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(nc.arfcn !== null ? `${nc.arfcn}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(nc.pci !== null ? `${nc.pci}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
-                  Text(nc.rssi !== null ? `${nc.rssi}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
+                  Text(nc.band).fontSize(this.isCompact ? 11 : 12).fontWeight(FontWeight.Bold).fontColor(this.palette().primary).layoutWeight(1.05).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(nc.arfcn !== null ? `${nc.arfcn}` : '-').fontSize(this.isCompact ? 11 : 12).fontColor(this.palette().textPrimary).layoutWeight(1.25).textAlign(TextAlign.Center).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text(nc.pci !== null ? `${nc.pci}` : '-').fontSize(this.isCompact ? 11 : 12).fontColor(this.palette().textPrimary).layoutWeight(0.9).textAlign(TextAlign.Center).maxLines(1)
+                  Text(nc.rssi !== null ? `${nc.rssi}` : '-').fontSize(this.isCompact ? 11 : 12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
                   Row() {
                     Text(nc.rsrp !== null ? `${nc.rsrp}` : '-')
-                      .fontSize(12)
+                      .fontSize(this.isCompact ? 11 : 12)
                       .fontWeight(FontWeight.Bold)
                       .fontColor(FreshTheme.qualityFg(this.palette(), SignalConverters.gradeRsrp(nc.rsrp)))
-                      .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+                      .padding({ left: 4, right: 4, top: 2, bottom: 2 })
                       .borderRadius(6)
                       .backgroundColor(FreshTheme.qualityBg(this.palette(), SignalConverters.gradeRsrp(nc.rsrp)))
                       .maxLines(1)
@@ -609,16 +611,16 @@ export struct CellularView {
                   .layoutWeight(1.15)
                   .justifyContent(FlexAlign.Center)
 
-                  Text(nc.rsrq !== null ? `${nc.rsrq}` : '-').fontSize(12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
+                  Text(nc.rsrq !== null ? `${nc.rsrq}` : '-').fontSize(this.isCompact ? 11 : 12).fontColor(this.palette().textPrimary).layoutWeight(0.95).textAlign(TextAlign.Center).maxLines(1)
                 }
                 .width('100%')
-                .padding({ left: 8, right: 8, top: 8, bottom: 8 })
+                .padding({ left: this.isCompact ? 4 : 8, right: this.isCompact ? 4 : 8, top: 8, bottom: 8 })
               }
             }, (nc: NeighborCellInfo, idx: number) => `nc_${idx}_${nc.band}_${nc.arfcn}_${nc.pci}_${nc.rsrp}_${nc.rsrq}_${nc.rssi}_${this.darkMode}`)
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -655,7 +657,11 @@ export struct CellularView {
         .margin({ bottom: 12 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: this.isCompact ? 12 : 16, right: this.isCompact ? 12 : 16, top: 12, bottom: 12 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
     }
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)

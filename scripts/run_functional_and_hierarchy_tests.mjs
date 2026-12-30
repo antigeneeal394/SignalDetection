@@ -1056,7 +1056,7 @@ try {
 
     await test('Nested scroll safety, dialog maxHeight bounds, sheet clearance & all 13 card headers', async () => {
       assert.ok(indexSrc.includes('NestedScrollMode.SELF_FIRST'), 'NMEA inner Scroll must declare nestedScroll(SELF_FIRST)');
-      assert.ok((indexSrc.match(/\.constraintSize\(\{ maxHeight: '86%' \}\)/g) || []).length === 2, 'Both overlay cards must bound maxHeight to 86%');
+      assert.ok((indexSrc.match(/\.constraintSize\(\{ maxWidth: 460, maxHeight: '86%' \}\)/g) || []).length === 2, 'Both overlay cards must bound maxWidth to 460 and maxHeight to 86%');
       assert.ok((indexSrc.match(/\.flexShrink\(1\)\s*\n\s*\.width\('100%'\)/g) || []).length >= 2, 'Both overlay inner Scrolls must flexShrink(1)');
       assert.ok(indexSrc.includes('padding({ right: 52 })') && indexSrc.includes('padding({ right: 56 })'), 'bindSheet titles must clear native close button');
 
@@ -1544,6 +1544,27 @@ ${body}
       t.collectDevice = () => changedDev;
       await app.sampleAllOnce();
       assert.equal(app.deviceState.battery.levelPercent, 66);
+
+      // Multi-screen responsive helpers (320vp compact, 360vp standard, 412vp Pro, 760vp foldable, 840x360 landscape)
+      app.windowWidthVp = 320;
+      app.windowHeightVp = 568;
+      assert.equal(app.isCompactWidth(), true);
+      assert.equal(app.nmeaScrollMaxHeight(), 239);
+      app.windowWidthVp = 349;
+      assert.equal(app.isCompactWidth(), true);
+      app.windowWidthVp = 350;
+      assert.equal(app.isCompactWidth(), false);
+      app.windowWidthVp = 360;
+      app.windowHeightVp = 780;
+      assert.equal(app.isCompactWidth(), false);
+      assert.equal(app.nmeaScrollMaxHeight(), 260);
+      app.windowWidthVp = 840;
+      app.windowHeightVp = 360;
+      assert.equal(app.isCompactWidth(), false);
+      assert.equal(app.nmeaScrollMaxHeight(), 151);
+      app.windowWidthVp = 320;
+      app.windowHeightVp = 240;
+      assert.equal(app.nmeaScrollMaxHeight(), 120);
     });
 
     await test('Exhaustive static guards: ForEach keys, FlexWrap pills, minHeight buttons, skyplot dark ink & doc sync', async () => {
@@ -1620,7 +1641,20 @@ ${body}
       assert.ok(indexSrc.includes('chartMode: this.locationChartMode'));
 
       // Large-font badge sizing (no fixed circle clipping)
-      assert.ok(indexSrc.includes('constraintSize({ minWidth: 38, minHeight: 38 })'));
+      assert.ok(indexSrc.includes('constraintSize({ minWidth: this.compact ? 36 : 38, minHeight: this.compact ? 36 : 38 })'));
+      assert.ok(indexSrc.includes('onAreaChange((_oldArea: Area, newArea: Area) => {'));
+      assert.equal((indexSrc.match(/\.constraintSize\(\{ maxWidth: 680 \}\)/g) || []).length, 2, 'Top and bottom bars must cap content to 680vp on wide/landscape screens');
+      assert.equal((indexSrc.match(/\.constraintSize\(\{ maxWidth: 640 \}\)/g) || []).length, 2, 'Settings and NMEA sheets must cap content to 640vp');
+      assert.ok(indexSrc.includes('constraintSize({ minHeight: 120, maxHeight: this.nmeaScrollMaxHeight() })'), 'NMEA inner Scroll must adapt to viewport height');
+      assert.equal((indexSrc.match(/isCompact: this\.isCompactWidth\(\)/g) || []).length, 4, 'All 4 tab views must receive isCompact');
+      for (const [name, src] of [['CellularView', cellSrc], ['WifiView', wifiSrc], ['LocationView', locSrc], ['DeviceView', devSrc]]) {
+        assert.ok(src.includes('@Prop isCompact: boolean = false;'), `${name} must declare isCompact prop`);
+        assert.ok(src.includes('.constraintSize({ maxWidth: 640 })'), `${name} must center cards within 640vp maxWidth`);
+        assert.ok(src.includes('this.isCompact ? 12 : 16'), `${name} must tighten padding on compact <350vp phones`);
+        assert.ok(!src.includes('.padding(16)'), `${name} must not leave fixed .padding(16) cards`);
+      }
+      assert.ok(wifiSrc.includes("Text('◄━━━━►')") && wifiSrc.includes('Column({ space: 2 })'), 'WifiView must keep compact topology arrow and stacked DHCP mini-pills');
+      assert.ok(wifiSrc.indexOf("Text('优')") > wifiSrc.indexOf('Progress({ value: item.score'), 'WifiView recommended badge must sit below Progress to avoid 320vp horizontal squeeze');
       assert.ok(wifiSrc.includes('constraintSize({ minWidth: 22, minHeight: 22 })'));
 
       // FlexWrap on SettingsSheetBuilder, WifiView band/action chips, and LocationView satellite filters

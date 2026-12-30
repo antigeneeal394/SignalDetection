@@ -6,6 +6,7 @@ import { FreshKvRow, FreshMetricTile, FreshSectionTitle } from './FreshComponent
 export struct DeviceView {
   @Prop device: DeviceTabState = createEmptyDeviceState();
   @Prop darkMode: boolean = false;
+  @Prop isCompact: boolean = false;
 
   private palette(): FreshPalette {
     return FreshTheme.palette(this.darkMode);
@@ -43,7 +44,8 @@ export struct DeviceView {
 
   build() {
     Scroll() {
-      Column({ space: 12 }) {
+      Column() {
+        Column({ space: 12 }) {
         // Hardware Card
         Column({ space: 10 }) {
           Row({ space: 8 }) {
@@ -146,7 +148,7 @@ export struct DeviceView {
           .width('100%')
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -216,7 +218,7 @@ export struct DeviceView {
           .width('100%')
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -258,14 +260,18 @@ export struct DeviceView {
           .width('100%')
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
         .margin({ bottom: 12 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: this.isCompact ? 12 : 16, right: this.isCompact ? 12 : 16, top: 12, bottom: 12 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
     }
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)

@@ -79,7 +79,7 @@ export struct FreshMetricTile {
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
-    .padding({ left: 10, right: 10, top: 9, bottom: 9 })
+    .padding({ left: 8, right: 8, top: 9, bottom: 9 })
     .borderRadius(14)
     .backgroundColor(this.palette().subtleTile)
     .border({ width: 0.8, color: this.palette().divider })

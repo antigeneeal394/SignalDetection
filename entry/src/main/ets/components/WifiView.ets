@@ -23,16 +23,20 @@ struct WifiMiniParamPill {
   }
 
   build() {
-    Row({ space: 4 }) {
-      Text(this.label).fontSize(11).fontColor(this.palette().textMuted)
+    Column({ space: 2 }) {
+      Text(this.label)
+        .fontSize(10)
+        .fontColor(this.palette().textMuted)
+        .maxLines(1)
       Text(this.val)
         .fontSize(11)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.palette().textPrimary)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1)
+        .width('100%')
     }
+    .alignItems(HorizontalAlign.Start)
     .width('100%')
     .padding({ left: 8, right: 8, top: 6, bottom: 6 })
     .borderRadius(10)
@@ -88,6 +92,7 @@ export struct WifiView {
   @Prop hasLocationPermission: boolean = false;
   @Prop refreshIntervalSec: number = 2;
   @Prop isActive: boolean = true;
+  @Prop isCompact: boolean = false;
 
   onSelectBand: (band: WifiBandFilter) => void = () => {};
   onSelectListMode: (mode: WifiListMode) => void = () => {};
@@ -177,7 +182,8 @@ export struct WifiView {
 
   build() {
     Scroll() {
-      Column({ space: 12 }) {
+      Column() {
+        Column({ space: 12 }) {
         if (!this.hasLocationPermission) {
           Row({ space: 10 }) {
             Text('授予位置权限后可读取周边 WiFi 信道与热点列表（纯离线）')
@@ -319,10 +325,11 @@ export struct WifiView {
                   .fontSize(10)
                   .fontColor(this.palette().textMuted)
                   .maxLines(1)
-                Text('◄━━━━━━►')
+                Text('◄━━━━►')
                   .fontSize(10)
                   .fontColor(this.palette().primary)
                   .opacity(0.75)
+                  .maxLines(1)
               }
               .layoutWeight(1.18)
               .alignItems(HorizontalAlign.Center)
@@ -418,7 +425,7 @@ export struct WifiView {
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -473,28 +480,26 @@ export struct WifiView {
                       .fontWeight(FontWeight.Bold)
                       .fontColor(this.ratingFg(item.score))
                       .maxLines(1)
-                    Row({ space: 2 }) {
-                      Text(`${item.score}分`)
-                        .fontSize(11)
-                        .fontWeight(FontWeight.Bold)
-                        .fontColor(this.palette().textPrimary)
-                        .maxLines(1)
-                      if (item.recommended) {
-                        Text('优')
-                          .fontSize(8.5)
-                          .fontWeight(FontWeight.Bold)
-                          .fontColor(this.palette().onPrimary)
-                          .padding({ left: 2.5, right: 2.5, top: 1, bottom: 1 })
-                          .borderRadius(4)
-                          .backgroundColor(this.ratingFg(item.score))
-                          .maxLines(1)
-                      }
-                    }
+                    Text(`${item.score}分`)
+                      .fontSize(11)
+                      .fontWeight(FontWeight.Bold)
+                      .fontColor(this.palette().textPrimary)
+                      .maxLines(1)
                     Progress({ value: item.score, total: 100, type: ProgressType.Linear })
                       .width('100%')
                       .color(this.ratingFg(item.score))
                       .backgroundColor(this.palette().divider)
                       .style({ strokeWidth: 4, enableSmoothEffect: true })
+                    if (item.recommended) {
+                      Text('优')
+                        .fontSize(9)
+                        .fontWeight(FontWeight.Bold)
+                        .fontColor(this.palette().onPrimary)
+                        .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+                        .borderRadius(4)
+                        .backgroundColor(this.ratingFg(item.score))
+                        .maxLines(1)
+                    }
                   }
                   .alignItems(HorizontalAlign.Center)
                   .layoutWeight(1)
@@ -512,7 +517,7 @@ export struct WifiView {
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
@@ -805,14 +810,18 @@ export struct WifiView {
           }
         }
         .width('100%')
-        .padding(16)
+        .padding(this.isCompact ? 12 : 16)
         .borderRadius(20)
         .backgroundColor(this.palette().card)
         .border({ width: 1, color: this.palette().border })
         .margin({ bottom: 12 })
       }
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+      .constraintSize({ maxWidth: 640 })
+      .padding({ left: this.isCompact ? 12 : 16, right: this.isCompact ? 12 : 16, top: 12, bottom: 12 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Center)
     }
     .scrollBar(BarState.Off)
     .edgeEffect(EdgeEffect.Spring)
